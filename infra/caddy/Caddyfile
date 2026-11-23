@@ -1,0 +1,38 @@
+{
+	admin off
+	# Redirect plain HTTP to the HTTPS site address, including its port.
+	http_port 80
+}
+
+{$SITE_ADDRESS:localhost:8443} {
+	# "internal" issues a certificate from Caddy's local CA (good for localhost and LANs).
+	# Set CADDY_TLS to an email address with a public domain to use Let's Encrypt instead.
+	tls {$CADDY_TLS:internal}
+	encode zstd gzip
+
+	request_body {
+		max_size 1MB
+	}
+
+	# REST API, Yjs sync and room event sockets. Caddy proxies WebSocket upgrades automatically.
+	@backend path /api/* /ws/* /events/* /health /ready /docs /docs/*
+	handle @backend {
+		reverse_proxy server:4000 {
+			header_up X-Request-Id {http.request.uuid}
+		}
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

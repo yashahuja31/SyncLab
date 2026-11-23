@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, lint, test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: synclab
+          POSTGRES_PASSWORD: synclab
+          POSTGRES_DB: synclab
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U synclab" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synclab:synclab@localhost:5432/synclab
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret-that-is-long-enough-to-pass-validation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate -w @synclab/server
+      - run: npx prisma migrate deploy
+        working-directory: apps/server
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:coverage
+      - run: npm audit --audit-level=high
+
+  build-images:
+    name: Build and scan images
+    runs-on: ubuntu-latest
+    needs: checks
+    strategy:
+      matrix:
+        app: [server, worker, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/${{ matrix.app }}/Dockerfile -t synclab/${{ matrix.app }}:ci .
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: synclab/${{ matrix.app }}:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+
+.app-boot {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+}

@@ -1,0 +1,130 @@
+import { DEFAULT_LIMITS } from '@synclab/shared';
+import { z } from 'zod';
+
+const bool = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
+
+const csv = z.string().transform((v) =>
+  v
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0),
+);
+
+const int = (fallback: number) => z.coerce.number().int().positive().default(fallback);
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SEC: int(900),
+  REFRESH_TOKEN_TTL_DAYS: int(14),
+  WS_TICKET_TTL_SEC: int(30),
+  COOKIE_SECURE: bool.default(false),
+  CORS_ORIGINS: csv.default(['http://localhost:5173']),
+  TRUST_PROXY: bool.default(false),
+  BODY_LIMIT_BYTES: int(256 * 1024),
+  MAX_MEMBERS_PER_ROOM: int(DEFAULT_LIMITS.maxMembersPerRoom),
+  MAX_ROOMS_PER_USER: int(DEFAULT_LIMITS.maxRoomsPerUser),
+  MAX_YJS_UPDATE_BYTES: int(DEFAULT_LIMITS.maxYjsUpdateBytes),
+  MAX_SHAPES_PER_ROOM: int(DEFAULT_LIMITS.maxShapesPerRoom),
+  MAX_CONNECTIONS_PER_USER: int(DEFAULT_LIMITS.maxConnectionsPerUser),
+  MAX_SOURCE_BYTES: int(DEFAULT_LIMITS.maxSourceBytes),
+  MAX_STDIN_BYTES: int(DEFAULT_LIMITS.maxStdinBytes),
+  MAX_QUEUED_JOBS_PER_ROOM: int(DEFAULT_LIMITS.maxQueuedJobsPerRoom),
+  WS_MAX_MESSAGES_PER_SEC: int(60),
+  LOGIN_MAX_FAILURES: int(5),
+  LOGIN_LOCKOUT_SEC: int(900),
+  EXECUTION_RETENTION_SEC: int(3600),
+  EXECUTION_HISTORY_LIMIT: int(20),
+  YJS_COMPACT_EVERY_UPDATES: int(200),
+  YJS_COMPACT_DEBOUNCE_MS: int(10_000),
+  YJS_IDLE_EVICT_MS: int(60_000),
+});
+
+export type Limits = {
+  maxMembersPerRoom: number;
+  maxRoomsPerUser: number;
+  maxYjsUpdateBytes: number;
+  maxShapesPerRoom: number;
+  maxConnectionsPerUser: number;
+  maxSourceBytes: number;
+  maxStdinBytes: number;
+  maxQueuedJobsPerRoom: number;
+  wsMaxMessagesPerSec: number;
+  loginMaxFailures: number;
+  loginLockoutSec: number;
+};
+
+export type Config = {
+  env: 'development' | 'test' | 'production';
+  host: string;
+  port: number;
+  logLevel: string;
+  databaseUrl: string;
+  redisUrl: string;
+  jwtSecret: string;
+  accessTokenTtlSec: number;
+  refreshTokenTtlDays: number;
+  wsTicketTtlSec: number;
+  cookieSecure: boolean;
+  corsOrigins: string[];
+  trustProxy: boolean;
+  bodyLimitBytes: number;
+  limits: Limits;
+  execution: { retentionSec: number; historyLimit: number };
+  yjs: { compactEveryUpdates: number; compactDebounceMs: number; idleEvictMs: number };
+};
+
+export class ConfigError extends Error {}
+
+/** Parse and validate environment variables. Throws ConfigError listing every problem. */
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new ConfigError(`Invalid environment configuration:\n${issues}`);
+  }
+  const e = parsed.data;
+  if (e.NODE_ENV === 'production' && !e.COOKIE_SECURE) {
+    throw new ConfigError('COOKIE_SECURE must be true in production');
+  }
+  return {
+    env: e.NODE_ENV,
+    host: e.HOST,
+    port: e.PORT,
+    logLevel: e.LOG_LEVEL,
+    databaseUrl: e.DATABASE_URL,
+    redisUrl: e.REDIS_URL,
+    jwtSecret: e.JWT_SECRET,
+    accessTokenTtlSec: e.ACCESS_TOKEN_TTL_SEC,
+    refreshTokenTtlDays: e.REFRESH_TOKEN_TTL_DAYS,
+    wsTicketTtlSec: e.WS_TICKET_TTL_SEC,
+    cookieSecure: e.COOKIE_SECURE,
+    corsOrigins: e.CORS_ORIGINS,
+    trustProxy: e.TRUST_PROXY,
+    bodyLimitBytes: e.BODY_LIMIT_BYTES,
+    limits: {
+      maxMembersPerRoom: e.MAX_MEMBERS_PER_ROOM,
+      maxRoomsPerUser: e.MAX_ROOMS_PER_USER,
+      maxYjsUpdateBytes: e.MAX_YJS_UPDATE_BYTES,
+      maxShapesPerRoom: e.MAX_SHAPES_PER_ROOM,
+      maxConnectionsPerUser: e.MAX_CONNECTIONS_PER_USER,
+      maxSourceBytes: e.MAX_SOURCE_BYTES,
+      maxStdinBytes: e.MAX_STDIN_BYTES,
+      maxQueuedJobsPerRoom: e.MAX_QUEUED_JOBS_PER_ROOM,
+      wsMaxMessagesPerSec: e.WS_MAX_MESSAGES_PER_SEC,
+      loginMaxFailures: e.LOGIN_MAX_FAILURES,
+      loginLockoutSec: e.LOGIN_LOCKOUT_SEC,
+    },
+    execution: { retentionSec: e.EXECUTION_RETENTION_SEC, historyLimit: e.EXECUTION_HISTORY_LIMIT },
+    yjs: {
+      compactEveryUpdates: e.YJS_COMPACT_EVERY_UPDATES,
+      compactDebounceMs: e.YJS_COMPACT_DEBOUNCE_MS,
+      idleEvictMs: e.YJS_IDLE_EVICT_MS,
+    },
+  };
+}

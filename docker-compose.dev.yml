@@ -1,0 +1,10 @@
+# Development override: publish Postgres and Redis on localhost so `npm run dev` and the
+# integration tests can reach them.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432'
+  redis:
+    ports:
+      - '127.0.0.1:${REDIS_HOST_PORT:-56379}:6379'

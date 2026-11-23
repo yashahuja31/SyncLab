@@ -1,0 +1,151 @@
+# Architecture
+
+SyncLab is a self-hosted, room-based workspace: a shared code editor (Monaco bound to a Yjs CRDT), a shared vector whiteboard, and a sandboxed runner for C++, Python and JavaScript. Everything runs from one `docker compose up` with no runtime dependency on external networks.
+
+## System overview
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React app: Monaco editor, whiteboard canvas, console]
+    YD[Local Yjs document]
+  end
+  Proxy[Caddy: TLS and WebSocket upgrade]
+  subgraph App[App server - Fastify]
+    REST[REST API and auth]
+    SYNC[Yjs sync WS and room events WS]
+  end
+  PG[(PostgreSQL: users, rooms, members, refresh tokens, Yjs updates and snapshots)]
+  RD[(Redis: BullMQ queue, job results, rate limits, WS tickets)]
+  W[Worker]
+  DP[docker-socket-proxy]
+  SB[Ephemeral sandbox containers]
+  UI --> Proxy
+  YD <--> Proxy
+  Proxy --> REST
+  Proxy --> SYNC
+  REST --> PG
+  SYNC --> PG
+  REST --> RD
+  RD --> W
+  W --> DP
+  DP --> SB
+  W --> RD
+  RD --> SYNC
+```
+
+| Component      | Technology                                 | Responsibility                                                                                                                                               |
+| -------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `proxy`        | Caddy 2                                    | TLS termination, HTTP to HTTPS redirect, WebSocket upgrade, routing `/api`, `/ws`, `/events`, `/health`, `/ready` to the server and everything else to `web` |
+| `web`          | Vite + React, served by unprivileged nginx | Static SPA with strict CSP; all fonts and Monaco workers self-hosted                                                                                         |
+| `server`       | Node.js 24, Fastify 5, Prisma 7, `ws`, Yjs | REST API, authentication, authorization, Yjs sync, room events, execution enqueueing                                                                         |
+| `migrate`      | Same image as `server`                     | One-shot: `prisma migrate deploy` then the idempotent seed                                                                                                   |
+| `worker`       | Node.js 24, BullMQ, dockerode              | Consumes the `execution` queue and runs each job in fresh sandbox containers                                                                                 |
+| `docker-proxy` | tecnativa/docker-socket-proxy              | The only holder of the Docker socket; exposes a minimal API subset on an internal network                                                                    |
+| `postgres`     | PostgreSQL 17                              | Durable state                                                                                                                                                |
+| `redis`        | Redis 8 (AOF on)                           | Queue, job results, rate limits, single-use WebSocket tickets, pub/sub fan-out                                                                               |
+
+Networks: `edge` (proxy, web, server), `backend` (server, migrate, worker, postgres, redis) and `docker` (worker, docker-proxy; marked `internal`, so it has no route to the internet). Postgres and Redis are never published on the host in the default compose file. `docker-compose.dev.yml` publishes them on localhost for development.
+
+## Monorepo layout
+
+```
+apps/
+  server/    Fastify API + sync server (Prisma schema in apps/server/prisma)
+  worker/    BullMQ consumer and Docker sandbox driver
+  web/       React SPA
+packages/
+  shared/    Types, zod schemas, constants and the whiteboard shape schema used by all three apps
+infra/       Caddyfile, sandbox runtime images
+scripts/     Cross-platform Node/TypeScript scripts (screenshots, benchmark, image builds)
+docs/        This documentation
+```
+
+`@synclab/shared` exposes a `development` export condition that points at its TypeScript source. The dev servers (`tsx --conditions=development`, Vite), Vitest and `tsc` use it, so no build step is needed during development. Production images build `shared` to `dist` first.
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o| user_preferences : has
+  users ||--o{ rooms : owns
+  users ||--o{ room_members : "is member"
+  rooms ||--o{ room_members : has
+  users ||--o{ refresh_tokens : holds
+  rooms ||--o{ yjs_updates : stores
+  rooms ||--o| yjs_snapshots : compacts
+```
+
+- `users(id, username, email, password_hash, display_name, avatar_color, failed_logins, locked_until, created_at)`: argon2id hashes only.
+- `rooms(id, name, owner_id, invite_code, created_at, updated_at, last_activity_at)`.
+- `room_members(room_id, user_id, role, joined_at)` with role in `owner | editor | viewer`.
+- `refresh_tokens`: SHA-256 hashes of rotating refresh tokens, grouped into families for reuse detection.
+- `yjs_updates` / `yjs_snapshots`: incremental Yjs updates and compacted state (see Persistence).
+- `user_preferences`: theme, accent and editor settings.
+- Execution jobs live only in Redis through BullMQ (queue `execution`), retained for `EXECUTION_RETENTION_SEC`.
+
+### Yjs document per room
+
+| Name      | Type                  | Contents                                                                              |
+| --------- | --------------------- | ------------------------------------------------------------------------------------- |
+| `monaco`  | `Y.Text`              | The shared source file                                                                |
+| `shapes`  | `Y.Map<shape>`        | Whiteboard shapes keyed by `shp_xxxx` id, validated against the shared schema on read |
+| `zorder`  | `Y.Array<string>`     | Shape ids from back to front                                                          |
+| `meta`    | `Y.Map`               | Shared `language` (addition to the original report)                                   |
+| awareness | y-protocols awareness | name, color, editor cursor/selection, whiteboard pointer                              |
+
+## Request and connection flows
+
+### WebSocket authorization (tickets)
+
+The JWT never appears in a URL. The browser exchanges its access token for a single-use ticket and connects with that.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant API as REST API
+  participant R as Redis
+  participant WS as Sync / events socket
+  B->>API: POST /api/rooms/:id/ws-ticket (Bearer access token)
+  API->>API: verify JWT, check membership
+  API->>R: SET ticket -> {userId, roomId, role} EX 30
+  API-->>B: { ticket }
+  B->>WS: GET /ws/:roomId?ticket=... (Upgrade)
+  WS->>R: GETDEL ticket (single use)
+  WS->>WS: re-check membership and role in Postgres
+  WS-->>B: 101 Switching Protocols (or close 4401 / 4403)
+```
+
+### Code execution
+
+```mermaid
+sequenceDiagram
+  participant U as Browser (editor/owner)
+  participant API as REST API
+  participant R as Redis/BullMQ
+  participant W as Worker
+  participant D as Docker via proxy
+  participant E as Room events channel
+  U->>API: POST /api/rooms/:id/execute (language, source, stdin)
+  API->>API: validate token, membership, role, language, size, rate limits
+  API->>R: enqueue job
+  API-->>U: 202 {jobId}
+  R->>W: deliver job
+  W->>D: create container with limits, run, collect output
+  D-->>W: stdout, stderr, exit status
+  W->>R: store result
+  R-->>API: completed event
+  API->>E: broadcast result to all room members
+  E-->>U: result appears in every member's console
+```
+
+## Persistence of Yjs documents
+
+Later phases fill in the details: the incremental-update append path, debounced and idle compaction into `yjs_snapshots`, and eviction of idle in-memory documents. See `docs/DECISIONS.md`.
+
+## Operations
+
+- `GET /health`: liveness. Never touches dependencies.
+- `GET /ready`: readiness. Checks Postgres and Redis with a 2 s timeout each, and returns 503 while shutting down.
+- Logs: pino JSON with a request id. An incoming `x-request-id` is honoured if well formed and echoed back in the response.
+- Graceful shutdown on SIGTERM/SIGINT: mark not ready, stop accepting requests, close sockets, disconnect from Postgres and Redis, force exit after 10 s.

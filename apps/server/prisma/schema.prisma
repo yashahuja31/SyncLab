@@ -1,0 +1,132 @@
+// SyncLab persistent data model. See docs/ARCHITECTURE.md for the rationale behind each table.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  owner
+  editor
+  viewer
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// Lowercased, unique handle used for login together with email.
+  username     String    @unique @db.VarChar(32)
+  email        String    @unique @db.VarChar(254)
+  /// argon2id hash. Plain passwords are never stored.
+  passwordHash String    @map("password_hash")
+  displayName  String    @map("display_name") @db.VarChar(64)
+  avatarColor  Int       @default(0) @map("avatar_color") @db.SmallInt
+  failedLogins Int       @default(0) @map("failed_logins")
+  lockedUntil  DateTime? @map("locked_until")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  preferences   UserPreferences?
+  ownedRooms    Room[]
+  memberships   RoomMember[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model UserPreferences {
+  userId         String   @id @map("user_id") @db.Uuid
+  theme          String   @default("system") @db.VarChar(16)
+  accent         String   @default("blue") @db.VarChar(16)
+  editorFontSize Int      @default(14) @map("editor_font_size") @db.SmallInt
+  editorWordWrap Boolean  @default(false) @map("editor_word_wrap")
+  editorMinimap  Boolean  @default(false) @map("editor_minimap")
+  editorTabSize  Int      @default(2) @map("editor_tab_size") @db.SmallInt
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model Room {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @db.VarChar(80)
+  ownerId        String   @map("owner_id") @db.Uuid
+  /// Null when the owner has revoked invites.
+  inviteCode     String?  @unique @map("invite_code") @db.VarChar(32)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  lastActivityAt DateTime @default(now()) @map("last_activity_at")
+
+  owner    User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members  RoomMember[]
+  updates  YjsUpdate[]
+  snapshot YjsSnapshot?
+
+  @@index([ownerId])
+  @@map("rooms")
+}
+
+model RoomMember {
+  roomId   String   @map("room_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  role     Role
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+/// Rotating refresh tokens. Only a SHA-256 hash of the token is stored. Tokens issued from the
+/// same login share a family; reuse of a rotated token revokes the whole family.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  rotatedAt DateTime? @map("rotated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  userAgent String?   @map("user_agent") @db.VarChar(256)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Incremental Yjs updates appended since the last snapshot.
+model YjsUpdate {
+  id        BigInt   @id @default(autoincrement())
+  roomId    String   @map("room_id") @db.Uuid
+  update    Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, id])
+  @@map("yjs_updates")
+}
+
+/// Compacted Yjs document state. Updates with id <= lastUpdateId are already merged in.
+model YjsSnapshot {
+  roomId       String   @id @map("room_id") @db.Uuid
+  state        Bytes
+  lastUpdateId BigInt   @default(0) @map("last_update_id")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("yjs_snapshots")
+}

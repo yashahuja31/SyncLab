@@ -1,0 +1,74 @@
+{
+  "name": "synclab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted collaborative code editor, whiteboard and sandboxed runner.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,worker,web -c blue,magenta,green \"npm run dev -w @synclab/server\" \"npm run dev -w @synclab/worker\" \"npm run dev -w @synclab/web\"",
+    "build": "npm run build -w @synclab/shared && npm run build -w @synclab/server -w @synclab/worker -w @synclab/web",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project shared --project server-unit --project worker-unit --project web",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "prepare": "node -e \"import('husky').then((m)=>{const r=m.default();if(r)console.log(r)}).catch(()=>{})\""
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --max-warnings 0 --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.1",
+    "concurrently": "10.0.7",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.14.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.2",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1",
+    "ws": "8.23.0",
+    "@types/ws": "8.18.2"
+  },
+  "overrides": {
+    "dompurify": "^3.5.0",
+    "effect": "^3.22.5"
+  },
+  "allowScripts": {
+    "@prisma/engines": true,
+    "prisma": true,
+    "argon2": true,
+    "esbuild": true,
+    "msgpackr-extract": true,
+    "cpu-features": false,
+    "ssh2": false,
+    "protobufjs": false
+  }
+}

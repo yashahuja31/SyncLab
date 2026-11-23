@@ -1,0 +1,43 @@
+# Decision log
+
+Each entry records a choice that was not dictated by the specification, or a deviation from it, with the reason.
+
+## D1. Separate git repository
+
+The project directory sat inside an unrelated parent repository. SyncLab was initialised as its own repository so its history stays independent.
+
+## D2. TypeScript 6.0, not 7.0
+
+`typescript@latest` is 7.0 (the native port), but `typescript-eslint` 8.x supports TypeScript `<6.1`. TypeScript 6.0.3 is used so type-aware linting works.
+
+## D3. Prisma 7.10 (stable), not 8.0 RC
+
+The `latest` dist-tag of the `prisma` CLI pointed at `8.0.0-rc.35` while `@prisma/client` latest is 7.10.1. The stable 7.10.1 pair is used, with the `prisma-client` generator and the `@prisma/adapter-pg` driver adapter as Prisma 7 requires.
+
+## D4. Own Yjs sync server on `y-protocols`
+
+`y-websocket` v3 no longer ships a server, and the official `@y/websocket-server` depends on a Yjs 14 prerelease. The server implements the sync and awareness protocols directly on `y-protocols` 1.0.7 and `yjs` 13.6. This is also where viewer write enforcement happens: update messages from viewer connections are dropped before they reach the document.
+
+## D5. Dependency security overrides
+
+`npm audit` reported advisories in `dompurify` (pulled in by `monaco-editor`) and `effect` (pulled in by Prisma's config loader). Root `overrides` pin patched versions (`dompurify ^3.5.0`, `effect ^3.22.5`) instead of downgrading Monaco or Prisma.
+
+## D6. npm `allowScripts`
+
+npm 11 gates install scripts. Only the scripts the build needs are allowed: Prisma engines, argon2, esbuild and msgpackr-extract. `ssh2`, `cpu-features` and `protobufjs` are denied because their scripts only build optional native accelerators.
+
+## D7. Typecheck vs build tsconfigs instead of project references
+
+Each package has `tsconfig.json` (typecheck and lint, tests included, `customConditions: ["development"]` so `@synclab/shared` resolves to source) and `tsconfig.build.json` (emit to `dist`, tests excluded, default conditions). Type-aware ESLint can see test files, and no pre-build is needed for typechecking.
+
+## D8. Caddy as the reverse proxy, nginx for static files
+
+Caddy gives automatic TLS (its local CA for `localhost`, or Let's Encrypt for a real domain) and proxies WebSocket upgrades with no extra configuration. The SPA is served by `nginx-unprivileged`, which sets the CSP and caching headers.
+
+## D9. Default host ports 8088 (HTTP) and 8443 (HTTPS)
+
+Ports 80/443 need privileges on some hosts, and 8080 is commonly taken by other development servers. `HTTP_PORT`/`HTTPS_PORT` override them. Postgres and Redis are not published by default. `docker-compose.dev.yml` publishes them on 55432/56379 for local development.
+
+## D10. Migrations and seed in a one-shot `migrate` service
+
+`server` waits for `migrate` to finish successfully, so schema changes are applied before the API starts. The Prisma CLI is a runtime dependency of the server image for this reason.

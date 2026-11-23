@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+package-lock.json
+apps/server/src/generated
+playwright-report
+test-results
+bench/results.json
+docs/openapi.json
