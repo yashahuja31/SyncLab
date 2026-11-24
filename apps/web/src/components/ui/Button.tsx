@@ -23,13 +23,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     className,
     children,
     disabled,
+    onClick,
     ...rest
   },
   ref,
 ) {
   if (asChild) {
     return (
-      <Slot.Root ref={ref} className={cx(buttonClass(variant, size), className)} {...rest}>
+      <Slot.Root
+        ref={ref}
+        className={cx(buttonClass(variant, size), className)}
+        onClick={onClick}
+        {...rest}
+      >
         {children}
       </Slot.Root>
     );
@@ -42,6 +48,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled}
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
+      onClick={(event) => {
+        // A busy button stays focusable (so screen readers announce it) but must not act again,
+        // including from the keyboard, where pointer-events-none does not apply.
+        if (loading) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
       {...rest}
     >
       {loading ? <Spinner size={size === 'lg' ? 16 : 14} /> : icon}

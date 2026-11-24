@@ -43,8 +43,8 @@ export function Field({
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
-  const describedBy =
-    [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
+  // The error replaces the hint visually, so only reference the element that is rendered.
+  const describedBy = error ? errorId : hint ? hintId : undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <div className={cx('flex items-baseline justify-between', hideLabel && 'sr-only')}>
