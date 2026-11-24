@@ -12,6 +12,8 @@
 | Typecheck                | `npm run typecheck`                                                                   |
 | Lint                     | `npm run lint`                                                                        |
 | Unit + integration tests | `npm test`                                                                            |
+| API (Postman/Newman)     | `npm run test:api` (stack must be up on :8088)                                        |
+| Post-phase check         | `/phase-check` (test-writer, then test-runner + api-tester in parallel)               |
 | E2E                      | `npm run test:e2e`                                                                    |
 | Prisma                   | `npm run db:migrate -w @synclab/server`, `npm run db:seed -w @synclab/server`         |
 | Full stack               | `cp .env.example .env && docker compose up --build` then open http://localhost:8088   |
