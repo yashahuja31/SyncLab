@@ -10,9 +10,14 @@ export default defineConfig({
   envDir: '../../',
   resolve: {
     alias: [
-      // monaco-editor 0.57 maps `monaco-editor/<path>` to `esm/vs/<path>` in its exports, so older deep
-      // imports that already include `esm/vs/` (y-monaco does) must drop that prefix.
-      { find: /^monaco-editor\/esm\/vs\/(.*)$/, replacement: 'monaco-editor/$1' },
+      // monaco-editor 0.57 maps `monaco-editor/<path>` to `esm/vs/<path>` in its exports, so y-monaco's
+      // older deep import (which already includes `esm/vs/`) must drop that prefix. Only this exact
+      // specifier is aliased: a broad pattern also caught the `?worker` imports, which Vite's dev
+      // pre-bundler then turned into plain modules with no default export.
+      {
+        find: /^monaco-editor\/esm\/vs\/editor\/editor\.api\.js$/,
+        replacement: 'monaco-editor/editor/editor.api.js',
+      },
     ],
   },
   server: {
