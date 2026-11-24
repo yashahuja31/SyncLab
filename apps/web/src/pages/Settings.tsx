@@ -356,7 +356,9 @@ function DeleteAccountSection() {
   const [error, setError] = useState<string>();
   const del = useDeleteAccount();
   const navigate = useNavigate();
-  const needsPassword = useAuth((st) => st.user?.authProvider !== 'clerk');
+  // Follows the session, not the account: a linked account signed in with its SyncLab password must
+  // still confirm it (the server requires it unless the request comes with a Clerk session).
+  const needsPassword = useAuth((st) => st.provider !== 'clerk');
   return (
     <Section
       title="Delete account"

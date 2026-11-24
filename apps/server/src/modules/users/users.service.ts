@@ -102,11 +102,18 @@ export class UsersService {
   async deleteAccount(
     userId: string,
     input: DeleteAccountRequest,
+    { viaClerkSession = false }: { viaClerkSession?: boolean } = {},
   ): Promise<{ transferred: number; deleted: number }> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user) throw unauthorized('Your account no longer exists.', 'account_deleted');
-    // Accounts with a SyncLab password must confirm it; Clerk accounts are confirmed by their session.
-    if (user.passwordHash && !(await verifyPassword(user.passwordHash, input.password ?? ''))) {
+    // A request made with a Clerk session is confirmed by that session (D25). Any other request on an
+    // account that has a SyncLab password must repeat it, including linked accounts signed in locally.
+    const confirmedByClerk = viaClerkSession && user.clerkId !== null;
+    if (
+      !confirmedByClerk &&
+      user.passwordHash &&
+      !(await verifyPassword(user.passwordHash, input.password ?? ''))
+    ) {
       throw badRequest('That password is incorrect.', 'wrong_password', [
         { path: 'password', message: 'That password is incorrect.' },
       ]);

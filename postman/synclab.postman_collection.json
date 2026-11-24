@@ -310,6 +310,9 @@
                   "pm.test('200 own profile', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('ownerId'));",
+                  "});",
+                  "pm.test('registered accounts are SyncLab (local) accounts', () => {",
+                  "  pm.expect(pm.response.json().authProvider).to.eql('local');",
                   "});"
                 ]
               }
@@ -702,6 +705,64 @@
           }
         },
         {
+          "name": "Revoke invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 and no invite code', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.eql({ inviteCode: null });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/rooms/{{roomId}}/invite" }
+        },
+        {
+          "name": "Revoked invite is 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('404 invite_invalid', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('invite_invalid');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/invites/{{inviteCode}}"
+          }
+        },
+        {
+          "name": "Owner sees invites off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 with a null invite code', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().inviteCode).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/rooms/{{roomId}}" }
+        },
+        {
           "name": "Remove member",
           "event": [
             {
@@ -756,6 +817,34 @@
     {
       "name": "99 Cleanup",
       "item": [
+        {
+          "name": "Delete local account without password is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 wrong_password; the account is kept', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('wrong_password');",
+                  "  pm.expect(err.details.map((d) => d.path)).to.include('password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/me",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"ownedRooms\": \"delete\" }" }
+          }
+        },
         {
           "name": "Delete owner account",
           "event": [

@@ -46,3 +46,59 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(ConfigError);
   });
 });
+
+describe('loadConfig: optional Clerk sign-in (D25)', () => {
+  const sk = 'sk_test_abc123';
+
+  it('leaves Clerk off when CLERK_SECRET_KEY is unset or blank', () => {
+    expect(loadConfig(base).clerk).toBeNull();
+    expect(loadConfig({ ...base, CLERK_SECRET_KEY: '' }).clerk).toBeNull();
+    expect(loadConfig({ ...base, CLERK_SECRET_KEY: '   ' }).clerk).toBeNull();
+    // A JWT key or authorized parties without the secret key do not enable Clerk.
+    expect(
+      loadConfig({ ...base, CLERK_JWT_KEY: 'pem', CLERK_AUTHORIZED_PARTIES: 'https://a.test' })
+        .clerk,
+    ).toBeNull();
+  });
+
+  it('requires the secret key to start with sk_', () => {
+    expect(() => loadConfig({ ...base, CLERK_SECRET_KEY: 'pk_test_abc' })).toThrow(
+      /CLERK_SECRET_KEY: CLERK_SECRET_KEY must start with sk_/,
+    );
+  });
+
+  it('defaults the authorized parties to the CORS origins and treats blank values as unset', () => {
+    const c = loadConfig({
+      ...base,
+      CLERK_SECRET_KEY: sk,
+      CORS_ORIGINS: 'https://app.test,https://www.app.test',
+      CLERK_JWT_KEY: '',
+      CLERK_AUTHORIZED_PARTIES: ' ',
+    });
+    expect(c.clerk).toEqual({
+      secretKey: sk,
+      jwtKey: undefined,
+      authorizedParties: ['https://app.test', 'https://www.app.test'],
+    });
+  });
+
+  it('parses explicit authorized parties as a comma separated list', () => {
+    const c = loadConfig({
+      ...base,
+      CLERK_SECRET_KEY: sk,
+      CLERK_AUTHORIZED_PARTIES: 'https://a.test , https://b.test,',
+    });
+    expect(c.clerk?.authorizedParties).toEqual(['https://a.test', 'https://b.test']);
+  });
+
+  it('turns literal "\\n" sequences in CLERK_JWT_KEY into newlines', () => {
+    const oneLine = String.raw`-----BEGIN PUBLIC KEY-----\nMIIBIjAN\n-----END PUBLIC KEY-----`;
+    const c = loadConfig({ ...base, CLERK_SECRET_KEY: sk, CLERK_JWT_KEY: oneLine });
+    expect(c.clerk?.jwtKey).toBe('-----BEGIN PUBLIC KEY-----\nMIIBIjAN\n-----END PUBLIC KEY-----');
+    // A key that already has real newlines is kept as is.
+    const multi = 'A\nB';
+    expect(loadConfig({ ...base, CLERK_SECRET_KEY: sk, CLERK_JWT_KEY: multi }).clerk?.jwtKey).toBe(
+      multi,
+    );
+  });
+});

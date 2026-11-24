@@ -110,6 +110,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.decorateRequest('userId', '');
+  app.decorateRequest('authVia', 'local');
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id);

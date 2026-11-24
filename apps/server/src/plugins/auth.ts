@@ -8,6 +8,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Set by the authenticate pre-handler; empty string on unauthenticated routes. */
     userId: string;
+    /** Which kind of token authenticated this request (SyncLab session or Clerk session). */
+    authVia: 'local' | 'clerk';
   }
 }
 
@@ -18,7 +20,7 @@ export function bearerToken(header: string | undefined): string | undefined {
 }
 
 /** SyncLab's own access tokens are HS256; Clerk session tokens are RS256. */
-function isLocalToken(token: string): boolean {
+export function isLocalToken(token: string): boolean {
   try {
     return decodeProtectedHeader(token).alg === 'HS256';
   } catch {
@@ -44,6 +46,7 @@ export function createAuthenticate(resolve: (token: string) => Promise<string>) 
     if (!token) throw unauthorized('Sign in to continue.', 'missing_token');
     try {
       req.userId = await resolve(token);
+      req.authVia = isLocalToken(token) ? 'local' : 'clerk';
     } catch (err) {
       if (err instanceof InvalidTokenError && err.reason === 'expired') {
         throw unauthorized('Your session expired. Refreshing…', 'token_expired');

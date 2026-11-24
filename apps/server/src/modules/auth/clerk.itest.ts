@@ -203,6 +203,48 @@ describe('Clerk sign-in (optional provider)', () => {
     expect(await ctx.db.user.count({ where: { clerkId: 'user_bye' } })).toBe(0);
   });
 
+  it('lets a linked account (reported as authProvider "clerk") delete itself the way Settings does', async () => {
+    // A local account linked through a verified email keeps its password hash, but /api/me reports
+    // authProvider "clerk", so Settings hides the password field and sends no password (D25:
+    // "Account deletion needs no password"). The server must accept that request.
+    const local = await registerUser(ctx, 'linked');
+    clerk.add({ id: 'user_linked', email: 'linked@example.test', emailVerified: true });
+    const me = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/me',
+      headers: bearer('clerk:user_linked'),
+    });
+    expect(me.json<Me>()).toMatchObject({ id: local.user.id, authProvider: 'clerk' });
+    const del = await ctx.app.inject({
+      method: 'DELETE',
+      url: '/api/me',
+      headers: bearer('clerk:user_linked'),
+      payload: { ownedRooms: 'delete' },
+    });
+    expect(del.statusCode, `DELETE /api/me answered ${del.body}`).toBe(200);
+    expect(await ctx.db.user.count({ where: { id: local.user.id } })).toBe(0);
+  });
+
+  it('still requires the password when a linked account deletes itself from a SyncLab session', async () => {
+    const local = await registerUser(ctx, 'linkedlocal');
+    clerk.add({ id: 'user_ll', email: 'linkedlocal@example.test', emailVerified: true });
+    await ctx.app.inject({ method: 'GET', url: '/api/me', headers: bearer('clerk:user_ll') });
+    const noPassword = await ctx.app.inject({
+      method: 'DELETE',
+      url: '/api/me',
+      headers: auth(local),
+      payload: { ownedRooms: 'delete' },
+    });
+    expect(noPassword.json()).toMatchObject({ error: { code: 'wrong_password' } });
+    const withPassword = await ctx.app.inject({
+      method: 'DELETE',
+      url: '/api/me',
+      headers: auth(local),
+      payload: { ownedRooms: 'delete', password: local.password },
+    });
+    expect(withPassword.statusCode).toBe(200);
+  });
+
   it('still requires the password to delete a local account', async () => {
     const local = await registerUser(ctx, 'keepme');
     const res = await ctx.app.inject({

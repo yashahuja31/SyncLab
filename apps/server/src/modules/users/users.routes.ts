@@ -50,7 +50,8 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
         },
       },
     },
-    (req) => users.deleteAccount(req.userId, req.body),
+    (req) =>
+      users.deleteAccount(req.userId, req.body, { viaClerkSession: req.authVia === 'clerk' }),
   );
 
   app.post(

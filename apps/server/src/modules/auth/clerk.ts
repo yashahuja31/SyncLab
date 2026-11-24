@@ -71,8 +71,9 @@ export function baseUsername(profile: ClerkProfile): string {
   const cleaned = source
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^[-_]+|[-_]+$/g, '')
-    .slice(0, 24);
+    // Cut before trimming, so the cut can never leave a separator at either end.
+    .slice(0, 24)
+    .replace(/^[-_]+|[-_]+$/g, '');
   return cleaned.length >= 3 ? cleaned : `member-${cleaned}`.replace(/-$/, '');
 }
 
