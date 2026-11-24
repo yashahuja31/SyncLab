@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { RedisControlBus } from './lib/control-bus.js';
 import { createDb } from './lib/db.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
@@ -9,9 +10,14 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const db = createDb(config.databaseUrl);
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1 });
+  const subscriber = new Redis(config.redisUrl);
+  const bus = new RedisControlBus(redis, subscriber);
 
   const { app, markShuttingDown } = await buildApp({
     config,
+    db,
+    redis,
+    bus,
     readinessChecks: [
       {
         name: 'postgres',
@@ -38,7 +44,8 @@ async function main(): Promise<void> {
     force.unref();
     try {
       await app.close();
-      await Promise.allSettled([db.$disconnect(), redis.quit()]);
+      await bus.close();
+      await Promise.allSettled([db.$disconnect(), redis.quit(), subscriber.quit()]);
       process.exit(0);
     } catch (err) {
       app.log.error({ err }, 'error during shutdown');

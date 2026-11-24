@@ -28,24 +28,34 @@ export function registerHealthRoutes(
   checks: ReadinessCheck[],
   isShuttingDown: () => boolean,
 ): void {
-  app.get('/health', { logLevel: 'warn' }, () => ({ status: 'ok' }));
+  app.get(
+    '/health',
+    { logLevel: 'warn', config: { rateLimit: false }, schema: { hide: true } },
+    () => ({ status: 'ok' }),
+  );
 
-  app.get('/ready', { logLevel: 'warn' }, async (_req, reply) => {
-    if (isShuttingDown()) {
-      return reply.code(503).send({ status: 'shutting_down', checks: {} });
-    }
-    const results: Record<string, string> = {};
-    await Promise.all(
-      checks.map(async ({ name, check }) => {
-        try {
-          await withTimeout(check(), CHECK_TIMEOUT_MS);
-          results[name] = 'ok';
-        } catch (err) {
-          results[name] = err instanceof Error ? err.message : 'failed';
-        }
-      }),
-    );
-    const ok = Object.values(results).every((r) => r === 'ok');
-    return reply.code(ok ? 200 : 503).send({ status: ok ? 'ok' : 'unavailable', checks: results });
-  });
+  app.get(
+    '/ready',
+    { logLevel: 'warn', config: { rateLimit: false }, schema: { hide: true } },
+    async (_req, reply) => {
+      if (isShuttingDown()) {
+        return reply.code(503).send({ status: 'shutting_down', checks: {} });
+      }
+      const results: Record<string, string> = {};
+      await Promise.all(
+        checks.map(async ({ name, check }) => {
+          try {
+            await withTimeout(check(), CHECK_TIMEOUT_MS);
+            results[name] = 'ok';
+          } catch (err) {
+            results[name] = err instanceof Error ? err.message : 'failed';
+          }
+        }),
+      );
+      const ok = Object.values(results).every((r) => r === 'ok');
+      return reply
+        .code(ok ? 200 : 503)
+        .send({ status: ok ? 'ok' : 'unavailable', checks: results });
+    },
+  );
 }

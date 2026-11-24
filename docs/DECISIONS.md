@@ -41,3 +41,23 @@ Ports 80/443 need privileges on some hosts, and 8080 is commonly taken by other 
 ## D10. Migrations and seed in a one-shot `migrate` service
 
 `server` waits for `migrate` to finish successfully, so schema changes are applied before the API starts. The Prisma CLI is a runtime dependency of the server image for this reason.
+
+## D11. Members list visible to every member
+
+The API table lists member listing as owner-only. Every member can read it because the workspace shows presence and roles to all participants. Changing roles and removing members stay owner-only.
+
+## D12. Invite joins default to the editor role
+
+New members joining by invite become editors (pair programming and hackathons are the main use). suits classrooms. Owners can change roles at any time. was added so a link can resolve the room before .
+
+## D13. Refresh reuse grace window
+
+Two tabs refreshing at the same moment would otherwise look like token theft and sign the user out. A rotated token presented again within 10 s gets a fresh token in the same family. Reuse after the window revokes the whole family.
+
+## D14. Integration tests use a separate database
+
+Integration tests run against and Redis logical database 15. Global setup creates and migrates that database, so tests never touch development data.
+
+## D15. Account lockout is per account and temporary
+
+After failures the account is locked for (default 15 min). This is combined with a per-IP rate limit on the auth endpoints. The residual risk (an attacker can temporarily lock a known account) is accepted and noted in SECURITY.md.

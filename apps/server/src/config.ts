@@ -38,6 +38,9 @@ const EnvSchema = z.object({
   WS_MAX_MESSAGES_PER_SEC: int(60),
   LOGIN_MAX_FAILURES: int(5),
   LOGIN_LOCKOUT_SEC: int(900),
+  AUTH_RATE_PER_MIN: int(10),
+  REST_RATE_PER_MIN: int(300),
+  DEFAULT_JOIN_ROLE: z.enum(['editor', 'viewer']).default('editor'),
   EXECUTION_RETENTION_SEC: int(3600),
   EXECUTION_HISTORY_LIMIT: int(20),
   YJS_COMPACT_EVERY_UPDATES: int(200),
@@ -57,6 +60,8 @@ export type Limits = {
   wsMaxMessagesPerSec: number;
   loginMaxFailures: number;
   loginLockoutSec: number;
+  authRatePerMin: number;
+  restRatePerMin: number;
 };
 
 export type Config = {
@@ -75,6 +80,7 @@ export type Config = {
   trustProxy: boolean;
   bodyLimitBytes: number;
   limits: Limits;
+  defaultJoinRole: 'editor' | 'viewer';
   execution: { retentionSec: number; historyLimit: number };
   yjs: { compactEveryUpdates: number; compactDebounceMs: number; idleEvictMs: number };
 };
@@ -119,7 +125,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       wsMaxMessagesPerSec: e.WS_MAX_MESSAGES_PER_SEC,
       loginMaxFailures: e.LOGIN_MAX_FAILURES,
       loginLockoutSec: e.LOGIN_LOCKOUT_SEC,
+      authRatePerMin: e.AUTH_RATE_PER_MIN,
+      restRatePerMin: e.REST_RATE_PER_MIN,
     },
+    defaultJoinRole: e.DEFAULT_JOIN_ROLE,
     execution: { retentionSec: e.EXECUTION_RETENTION_SEC, historyLimit: e.EXECUTION_HISTORY_LIMIT },
     yjs: {
       compactEveryUpdates: e.YJS_COMPACT_EVERY_UPDATES,

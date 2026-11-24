@@ -33,6 +33,8 @@ export default tseslint.config(
       ],
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': ['error', { allow: ['warn', 'error'] }],
+      // Fastify plugins are async by contract even when they only register routes.
+      '@typescript-eslint/require-await': 'off',
     },
   },
   {

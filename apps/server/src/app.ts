@@ -1,16 +1,66 @@
 import { randomUUID } from 'node:crypto';
-import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyCookie from '@fastify/cookie';
+import fastifyCors from '@fastify/cors';
+import fastifyHelmet from '@fastify/helmet';
+import fastifyRateLimit from '@fastify/rate-limit';
+import fastifySwagger from '@fastify/swagger';
+import fastifySwaggerUi from '@fastify/swagger-ui';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type { Redis } from 'ioredis';
 import type { Config } from './config.js';
+import type { ControlBus } from './lib/control-bus.js';
+import type { Db } from './lib/db.js';
+import { AppError } from './lib/errors.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { createAccessTokenService, type AccessTokenService } from './modules/auth/tokens.js';
+import { roomsRoutes } from './modules/rooms/rooms.routes.js';
+import { RoomsService } from './modules/rooms/rooms.service.js';
+import { usersRoutes } from './modules/users/users.routes.js';
+import { UsersService } from './modules/users/users.service.js';
+import { createAuthenticate } from './plugins/auth.js';
 import { registerHealthRoutes, type ReadinessCheck } from './routes/health.js';
 
 export type AppDeps = {
   config: Config;
+  db: Db;
+  redis: Redis;
+  bus: ControlBus;
   readinessChecks: ReadinessCheck[];
 };
 
-export type BuiltApp = { app: FastifyInstance; markShuttingDown: () => void };
+export type Services = {
+  tokens: AccessTokenService;
+  auth: AuthService;
+  users: UsersService;
+  rooms: RoomsService;
+};
+
+export type BuiltApp = { app: FastifyInstance; services: Services; markShuttingDown: () => void };
 
 const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
+
+function createServices(deps: AppDeps): Services {
+  const tokens = createAccessTokenService(deps.config.jwtSecret, deps.config.accessTokenTtlSec);
+  const auth = new AuthService(deps.db, deps.config, tokens);
+  return {
+    tokens,
+    auth,
+    users: new UsersService(deps.db, auth, deps.bus),
+    rooms: new RoomsService(deps.db, deps.config, deps.bus),
+  };
+}
+
+function errorBody(code: string, message: string, details?: { path: string; message: string }[]) {
+  return { error: { code, message, ...(details ? { details } : {}) } };
+}
 
 export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   const { config } = deps;
@@ -32,17 +82,118 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
     },
     trustProxy: config.trustProxy,
     bodyLimit: config.bodyLimitBytes,
-  });
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('userId', '');
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id);
   });
 
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    if (err instanceof AppError) {
+      if (err.headers) void reply.headers(err.headers);
+      return reply.code(err.statusCode).send(errorBody(err.code, err.message, err.details));
+    }
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      const details = err.validation.map((v) => ({
+        path: v.instancePath.replace(/^\//, '').replaceAll('/', '.'),
+        message: v.message ?? 'Invalid value.',
+      }));
+      return reply
+        .code(400)
+        .send(
+          errorBody(
+            'validation_failed',
+            details[0]?.message ?? 'Check the highlighted fields.',
+            details,
+          ),
+        );
+    }
+    if (err.statusCode === 413) {
+      return reply.code(413).send(errorBody('payload_too_large', 'That request is too large.'));
+    }
+    if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
+      return reply.code(err.statusCode).send(errorBody(err.code || 'bad_request', err.message));
+    }
+    req.log.error({ err }, 'unhandled error');
+    return reply
+      .code(500)
+      .send(errorBody('internal_error', 'Something went wrong on our side. Try again.'));
+  });
+
+  app.setNotFoundHandler((_req, reply) =>
+    reply.code(404).send(errorBody('not_found', 'There is nothing at this address.')),
+  );
+
+  await app.register(fastifyCookie);
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+  });
+  await app.register(fastifyCors, {
+    origin: config.corsOrigins,
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  });
+  await app.register(fastifyRateLimit, {
+    global: true,
+    max: config.limits.restRatePerMin,
+    timeWindow: '1 minute',
+    redis: deps.redis,
+    nameSpace: 'synclab:rl:',
+    errorResponseBuilder: (_req, ctx) =>
+      new AppError(
+        429,
+        'rate_limited',
+        'You are doing that too often. Wait a moment and try again.',
+        undefined,
+        {
+          'retry-after': String(Math.ceil(ctx.ttl / 1000)),
+        },
+      ),
+  });
+
+  await app.register(fastifySwagger, {
+    openapi: {
+      info: {
+        title: 'SyncLab API',
+        description:
+          'REST API for SyncLab. Real-time sync and room events use WebSockets; see docs/API.md.',
+        version: '1.0.0',
+      },
+      components: {
+        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+      },
+      security: [{ bearerAuth: [] }],
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
+
+  const services = createServices(deps);
+  const authenticate = createAuthenticate(services.tokens);
+
   registerHealthRoutes(app, deps.readinessChecks, () => shuttingDown);
+
+  await app.register(
+    async (api) => {
+      await api.register(authRoutes, { prefix: '/auth', auth: services.auth, config });
+      await api.register(async (authed) => {
+        authed.addHook('preHandler', authenticate);
+        await authed.register(usersRoutes, { users: services.users });
+        await authed.register(roomsRoutes, { rooms: services.rooms });
+      });
+    },
+    { prefix: '/api' },
+  );
 
   await app.ready();
   return {
     app,
+    services,
     markShuttingDown: () => {
       shuttingDown = true;
     },

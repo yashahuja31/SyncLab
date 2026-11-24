@@ -39,3 +39,19 @@ export const DEFAULT_LIMITS = {
   maxStdinBytes: 16 * 1024,
   maxQueuedJobsPerRoom: 5,
 } as const;
+
+/** Number of avatar/presence colors defined by the design tokens (--presence-0 .. --presence-7). */
+export const AVATAR_COLOR_COUNT = 8;
+
+export const THEMES = ['light', 'dark', 'system'] as const;
+export type ThemePreference = (typeof THEMES)[number];
+
+export const ACCENTS = ['blue', 'purple', 'pink', 'orange', 'green', 'graphite'] as const;
+export type Accent = (typeof ACCENTS)[number];
+
+/** Cookie and header names shared by server and web client. */
+export const AUTH_COOKIES = {
+  refresh: 'synclab_rt',
+  csrf: 'synclab_csrf',
+} as const;
+export const CSRF_HEADER = 'x-csrf-token';

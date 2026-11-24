@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-const conditions = ['development', 'module', 'node', 'import', 'default'];
+const conditions = ['development', 'node'];
 
 const nodeProject = (name: string, root: string, include: string[], extra: object = {}) => ({
   resolve: { conditions },
@@ -13,6 +13,12 @@ export default defineConfig({
     projects: [
       nodeProject('shared', './packages/shared', ['src/**/*.test.ts']),
       nodeProject('server-unit', './apps/server', ['src/**/*.test.ts']),
+      nodeProject('server-int', './apps/server', ['src/**/*.itest.ts'], {
+        globalSetup: ['./src/test/global-setup.ts'],
+        fileParallelism: false,
+        testTimeout: 30_000,
+        hookTimeout: 30_000,
+      }),
       nodeProject('worker-unit', './apps/worker', ['src/**/*.test.ts']),
       {
         resolve: { conditions: ['development', 'browser', 'module', 'import', 'default'] },

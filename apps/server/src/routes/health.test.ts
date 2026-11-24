@@ -1,6 +1,9 @@
+import { Redis } from 'ioredis';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type BuiltApp } from '../app.js';
 import { loadConfig } from '../config.js';
+import { MemoryControlBus } from '../lib/control-bus.js';
+import { createDb } from '../lib/db.js';
 
 const config = loadConfig({
   NODE_ENV: 'test',
@@ -10,6 +13,16 @@ const config = loadConfig({
   JWT_SECRET: 'x'.repeat(32),
 });
 
+/** Dependencies that never connect: health routes must not touch them. */
+function offlineDeps() {
+  return {
+    config,
+    db: createDb(config.databaseUrl),
+    redis: new Redis(config.redisUrl, { lazyConnect: true }),
+    bus: new MemoryControlBus(),
+  };
+}
+
 let built: BuiltApp | undefined;
 afterEach(async () => {
   await built?.app.close();
@@ -18,7 +31,7 @@ afterEach(async () => {
 
 describe('health routes', () => {
   it('reports liveness without touching dependencies', async () => {
-    built = await buildApp({ config, readinessChecks: [] });
+    built = await buildApp({ ...offlineDeps(), readinessChecks: [] });
     const res = await built.app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok' });
@@ -27,7 +40,7 @@ describe('health routes', () => {
 
   it('returns 503 with the failing dependency named', async () => {
     built = await buildApp({
-      config,
+      ...offlineDeps(),
       readinessChecks: [
         { name: 'postgres', check: () => Promise.resolve() },
         { name: 'redis', check: () => Promise.reject(new Error('connection refused')) },
@@ -42,14 +55,14 @@ describe('health routes', () => {
   });
 
   it('reports not ready while shutting down', async () => {
-    built = await buildApp({ config, readinessChecks: [] });
+    built = await buildApp({ ...offlineDeps(), readinessChecks: [] });
     built.markShuttingDown();
     const res = await built.app.inject({ method: 'GET', url: '/ready' });
     expect(res.statusCode).toBe(503);
   });
 
   it('echoes a well-formed incoming request id', async () => {
-    built = await buildApp({ config, readinessChecks: [] });
+    built = await buildApp({ ...offlineDeps(), readinessChecks: [] });
     const res = await built.app.inject({
       method: 'GET',
       url: '/health',
