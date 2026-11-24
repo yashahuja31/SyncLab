@@ -36,11 +36,12 @@ export async function resetState(db: Db, redis: Redis): Promise<void> {
 
 export async function createTestContext(
   overrides: Record<string, string> = {},
+  { reset = true }: { reset?: boolean } = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createDb(config.databaseUrl);
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1 });
-  await resetState(db, redis);
+  if (reset) await resetState(db, redis);
   const bus = new MemoryControlBus();
   const built = await buildApp({ config, db, redis, bus, readinessChecks: [] });
   return { ...built, db, redis, bus, config };

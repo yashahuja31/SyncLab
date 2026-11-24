@@ -139,9 +139,50 @@ sequenceDiagram
   E-->>U: result appears in every member's console
 ```
 
+## Real-time sync server
+
+Code lives in `apps/server/src/modules/sync/`.
+
+| File                    | Role                                                                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tickets.ts`            | Single-use tickets in Redis (`SET … EX ttl`, redeemed with `GETDEL`) bound to user, room and role                                                                                                                                                 |
+| `sync-server.ts`        | Handles HTTP upgrades for `/ws/:roomId` and `/events/:roomId`: ticket and membership checks, per-user connection limit, message size and rate limits, 30 s ping/pong heartbeat, reactions to control-bus events, idle eviction, graceful shutdown |
+| `shared-room.ts`        | One in-memory `Y.Doc` and awareness per room shared by all its connections; implements the y-protocols sync and awareness messages                                                                                                                |
+| `awareness-identity.ts` | Rewrites the `user` field of every awareness state with the server-verified identity                                                                                                                                                              |
+| `persistence.ts`        | Postgres persistence: buffered update append, compaction, loading                                                                                                                                                                                 |
+| `events-hub.ts`         | JSON fan-out of room events (`hello`, `member-*`, `room-renamed`, `room-deleted`; execution results from Phase 7)                                                                                                                                 |
+
+### Connection lifecycle
+
+1. The upgrade always completes (browsers cannot read HTTP status codes from a failed upgrade). Messages received before authorization finishes are buffered.
+2. The ticket is redeemed (`GETDEL`). Missing, unknown, expired or reused tickets close with **4401**. A ticket for another room, or a user who is no longer a member, closes with **4403**. A deleted room closes with **4404**.
+3. A user over `MAX_CONNECTIONS_PER_USER` is closed with **4429**. A message larger than `MAX_YJS_UPDATE_BYTES` closes with **4413**. More than `WS_MAX_MESSAGES_PER_SEC` (burst 2×) closes with **4429**.
+4. On `/ws` the server sends sync step 1 and the current awareness states. The y-websocket client replies with step 2 and its own step 1, and edits then flow as `update` messages.
+
+### Server-side authorization
+
+- **Viewers:** `shared-room.ts` drops sync step 2 and update messages from connections whose current role cannot write, before they reach the document. Step 1 (a state request) is still answered so viewers receive the document. Hand-crafted messages from a raw socket are dropped too (tested).
+- **Role changes:** the REST layer publishes `member-updated` on the Redis control bus. Every instance updates the role on the user's live connections immediately, so a demoted editor's next write is dropped and a promoted viewer's next write is applied. An event goes to the room's events channel so the UI can react.
+- **Removal and deletion:** `member-removed` closes that user's sync and events sockets with **4403**. `room-deleted` closes all of the room's sockets with **4404** and discards the in-memory document.
+- **Presence:** awareness states are re-stamped with `{ id, name, color }` from the database, so nobody can appear as another user.
+- **Shape limit:** when a transaction pushes `shapes` past `MAX_SHAPES_PER_ROOM`, the server, as an authoritative writer, deletes the shapes that transaction added (and their `zorder` entries). Clients converge on the trimmed state.
+
 ## Persistence of Yjs documents
 
-Later phases fill in the details: the incremental-update append path, debounced and idle compaction into `yjs_snapshots`, and eviction of idle in-memory documents. See `docs/DECISIONS.md`.
+```mermaid
+flowchart LR
+  U[Client update] --> D[In-memory Y.Doc]
+  D -->|buffer, flush every 250 ms| UP[(yjs_updates: one merged row per flush)]
+  D -->|every YJS_COMPACT_EVERY_UPDATES, after YJS_COMPACT_DEBOUNCE_MS idle, on eviction, on shutdown| SN[(yjs_snapshots)]
+  SN -.->|same transaction deletes covered rows| UP
+  L[First connection] -->|snapshot + updates after lastUpdateId| D
+```
+
+- **Append:** each document update is broadcast to the other connections and buffered. Within 250 ms the buffer is merged (`Y.mergeUpdates`) and inserted as a single `yjs_updates` row, and `rooms.last_activity_at` is bumped.
+- **Compaction:** in one transaction, write `Y.encodeStateAsUpdate(doc)` to `yjs_snapshots` with `last_update_id` = the newest update row, then delete rows up to that id. Yjs updates are idempotent, so a row written after the snapshot was taken is harmless on replay.
+- **Load:** apply the snapshot, then the rows with `id > last_update_id`, in order.
+- **Eviction:** when the last connection to a room closes and nobody reconnects within `YJS_IDLE_EVICT_MS`, the document is compacted and dropped from memory. Yjs GC stays on.
+- **Restart:** graceful shutdown closes sockets with **4503** and compacts every loaded document. Even after a crash, at most the last 250 ms of edits held in the buffer can be lost; reconnecting clients re-sync their state vectors and send whatever the server is missing.
 
 ## Operations
 

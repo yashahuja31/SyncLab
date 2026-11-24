@@ -8,8 +8,8 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 | ----- | --------------------- | ------- |
 | 0     | Foundation            | done    |
 | 1     | Accounts and rooms    | done    |
-| 2     | Sync server           | next    |
-| 3     | Design foundations    | pending |
+| 2     | Sync server           | done    |
+| 3     | Design foundations    | next    |
 | 4     | App shell and screens | pending |
 | 5     | Editor workspace      | pending |
 | 6     | Whiteboard            | pending |
@@ -43,6 +43,19 @@ Verified:
 - Initial Prisma migration; idempotent seed (demo users ada/grace/alan, password `synclab-demo-2026` unless SEED_DEMO_PASSWORD is set, and a demo room).
 
 Verified: typecheck and lint clean; `npm test` 57 tests pass (shared, server unit, server integration against real Postgres + Redis); coverage 85.1 % lines / 75.2 % branches; seed run twice (second run reports data already present).
+
+## Phase 2: Sync server (done)
+
+- `POST /api/rooms/:id/ws-ticket`: single-use tickets in Redis (30 s TTL, bound to user, room and role).
+- Own WebSocket server on `ws` + y-protocols for `/ws/:roomId` (Yjs sync + awareness) and `/events/:roomId` (JSON room events).
+- Close codes: 4401 bad ticket, 4403 forbidden or removed, 4404 room deleted, 4413 oversize message, 4429 too many connections or messages, 4503 shutdown.
+- Server-side viewer enforcement; live role changes; immediate disconnect on removal and room deletion; presence identity stamping; shape limit.
+- Postgres persistence: buffered merged update rows, compaction (every N updates, on idle, on eviction, on shutdown), idle eviction, load on first connect.
+- Heartbeat, per-connection rate limit, per-user connection limit, graceful shutdown.
+
+Verified: lint and typecheck clean; `npm test` 74 tests pass, including 17 sync integration tests that use real `y-websocket` clients and raw sockets (ticket rejection and expiry, room binding, connection limit, two-client convergence, late joiner, shape cap, oversize close, identity stamping, viewer drops from both the client and hand-crafted frames, live demotion and promotion, removal closes with 4403, deletion closes with 4404, restart persistence, compaction and eviction). Coverage 85.8 % lines. Smoke-tested through Caddy in Docker: the events channel returns `hello`, and a bogus ticket closes with 4401.
+
+Note: in the first run of the sync suite one test hit a 30 s hook timeout. It did not reproduce in three further full runs. Watch for it in CI.
 
 ## Resuming
 

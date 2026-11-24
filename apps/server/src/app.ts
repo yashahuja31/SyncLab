@@ -5,7 +5,7 @@ import fastifyHelmet from '@fastify/helmet';
 import fastifyRateLimit from '@fastify/rate-limit';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -23,6 +23,10 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { createAccessTokenService, type AccessTokenService } from './modules/auth/tokens.js';
 import { roomsRoutes } from './modules/rooms/rooms.routes.js';
 import { RoomsService } from './modules/rooms/rooms.service.js';
+import { YjsPersistence } from './modules/sync/persistence.js';
+import { syncRoutes } from './modules/sync/sync.routes.js';
+import { SyncServer } from './modules/sync/sync-server.js';
+import { TicketStore } from './modules/sync/tickets.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
 import { createAuthenticate } from './plugins/auth.js';
@@ -41,16 +45,29 @@ export type Services = {
   auth: AuthService;
   users: UsersService;
   rooms: RoomsService;
+  tickets: TicketStore;
+  sync: SyncServer;
 };
 
 export type BuiltApp = { app: FastifyInstance; services: Services; markShuttingDown: () => void };
 
 const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
 
-function createServices(deps: AppDeps): Services {
+function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
   const tokens = createAccessTokenService(deps.config.jwtSecret, deps.config.accessTokenTtlSec);
   const auth = new AuthService(deps.db, deps.config, tokens);
+  const tickets = new TicketStore(deps.redis, deps.config.wsTicketTtlSec);
+  const persistence = new YjsPersistence(deps.db, log);
   return {
+    tickets,
+    sync: new SyncServer({
+      config: deps.config,
+      db: deps.db,
+      tickets,
+      persistence,
+      bus: deps.bus,
+      log,
+    }),
     tokens,
     auth,
     users: new UsersService(deps.db, auth, deps.bus),
@@ -173,7 +190,11 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   });
   await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
 
-  const services = createServices(deps);
+  const services = createServices(deps, app.log);
+  services.sync.attach(app.server);
+  app.addHook('preClose', async () => {
+    await services.sync.shutdown();
+  });
   const authenticate = createAuthenticate(services.tokens);
 
   registerHealthRoutes(app, deps.readinessChecks, () => shuttingDown);
@@ -185,6 +206,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
         authed.addHook('preHandler', authenticate);
         await authed.register(usersRoutes, { users: services.users });
         await authed.register(roomsRoutes, { rooms: services.rooms });
+        await authed.register(syncRoutes, { rooms: services.rooms, tickets: services.tickets });
       });
     },
     { prefix: '/api' },

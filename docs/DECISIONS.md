@@ -65,3 +65,23 @@ After `LOGIN_MAX_FAILURES` failures the account is locked for `LOGIN_LOCKOUT_SEC
 ## D16. Plain HTTP locally, HTTPS for public deployments
 
 Caddy's local CA made browsers show a "connection not private" warning on https://localhost. The default `infra/caddy/Caddyfile` therefore serves plain HTTP on http://localhost:8088. Setting `CADDY_FILE=./infra/caddy/Caddyfile.tls` with `SITE_ADDRESS` and `CADDY_TLS` enables automatic HTTPS (Let's Encrypt) for a real domain, with HSTS. Refresh cookies stay `Secure`: Chrome, Edge and Firefox treat http://localhost as a secure context, and any non-localhost deployment must use the TLS configuration.
+
+## D17. Yjs documents persisted in Postgres (deviation from the report)
+
+The original report kept documents in server memory. SyncLab stores incremental updates in `yjs_updates` and compacted state in `yjs_snapshots` (see ARCHITECTURE.md, "Persistence of Yjs documents"), so rooms survive restarts and idle documents can be evicted from memory.
+
+## D18. Authorization failures complete the upgrade, then close with 44xx
+
+A browser `WebSocket` cannot see the HTTP status of a rejected upgrade; it only gets close code 1006. The server therefore completes every upgrade on a valid path, authorizes it, and closes with 4401, 4403, 4404, 4413 or 4429 as appropriate. Messages that arrive during authorization are buffered, not dropped.
+
+## D19. Presence identity is enforced server-side
+
+Awareness states are client-written in y-protocols. The server rewrites the `user` field of each state to the verified `{ id, name, color }` before applying and broadcasting it, so a modified client cannot impersonate another member. Cursor and selection data pass through unchanged.
+
+## D20. Shape limit enforced by server-side deletion
+
+Rejecting a Yjs update after it has been applied is not possible without diverging clients. When a transaction pushes the shape count over the limit, the server deletes the shapes that transaction added, in its own transaction. Every client converges on the trimmed state.
+
+## D21. Reconnects need a fresh ticket
+
+Tickets are single use, but `y-websocket`'s built-in reconnect reuses the same URL. The web client (Phase 5) handles reconnects itself: on close it fetches a new ticket, updates `provider.params`, and calls `provider.connect()` with exponential backoff. The provider's `url` getter re-reads `params` on every connection attempt. The BroadcastChannel path is disabled (`disableBc`) so every write goes through the server, where roles are enforced.
