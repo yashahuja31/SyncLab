@@ -6,7 +6,7 @@ import {
   LANGUAGES,
 } from '@synclab/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, Users } from 'lucide-react';
+import { ArrowLeft, Download, UserPlus, Users } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Group,
@@ -28,6 +28,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Select } from '../components/ui/Select';
 import { Spinner } from '../components/ui/Spinner';
 import { Banner, ConnectionPill, StatusChip } from '../components/ui/Status';
+import { useUi } from '../app/ui-store';
 import { toast } from '../lib/toast';
 import {
   useConnectionState,
@@ -196,6 +197,45 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   useEffect(() => {
     document.title = `${room.name} · SyncLab`;
   }, [room.name]);
+
+  // Offer this room's actions in the command palette while the room is open.
+  const setContextActions = useUi((s) => s.setContextActions);
+  useEffect(() => {
+    const I = { size: 16, strokeWidth: 1.5 } as const;
+    setContextActions([
+      {
+        id: 'download',
+        label: 'Download code',
+        icon: <Download {...I} />,
+        run: () => {
+          download(text.toJSON(), language);
+        },
+      },
+      {
+        id: 'members',
+        label: 'Show members',
+        icon: <Users {...I} />,
+        run: () => {
+          setMembersOpen(true);
+        },
+      },
+      ...(room.role === 'owner'
+        ? [
+            {
+              id: 'invite',
+              label: 'Invite people',
+              icon: <UserPlus {...I} />,
+              run: () => {
+                setInviteOpen(true);
+              },
+            },
+          ]
+        : []),
+    ]);
+    return () => {
+      setContextActions([]);
+    };
+  }, [setContextActions, text, language, room.role]);
 
   const applyView = (v: View) => {
     setView(v);

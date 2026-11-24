@@ -11,7 +11,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:8088. For HTTPS on a public domain, see `docs/DEPLOYMENT.md`.
+Open http://localhost:8088. For HTTPS on a public domain, set `CADDY_FILE`, `SITE_ADDRESS` and `CADDY_TLS` as described in `.env.example` (a full deployment guide arrives with the release docs).
 
 ## What works today
 

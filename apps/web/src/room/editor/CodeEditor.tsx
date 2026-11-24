@@ -4,7 +4,7 @@ import { MonacoBinding } from 'y-monaco';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 import { useAppearance } from '../../theme/appearance';
-import { monaco } from './monaco-setup';
+import { applyMonacoTheme, monaco } from './monaco-setup';
 import { remoteSelectionCss, type AwarenessEntry, type PresenceUser } from './presence-styles';
 
 const MONACO_LANGUAGE: Record<Language, string> = {
@@ -38,6 +38,7 @@ export default function CodeEditor({ text, awareness, language, readOnly, prefs,
   const host = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const resolved = useAppearance((s) => s.resolved);
+  const accent = useAppearance((s) => s.accent);
 
   // Create the editor and binding once per document.
   useEffect(() => {
@@ -65,6 +66,10 @@ export default function CodeEditor({ text, awareness, language, readOnly, prefs,
     const binding = new MonacoBinding(text, model, new Set([editor]), awareness);
     editorRef.current = editor;
     onReady?.(editor);
+    // The code font may finish loading after the editor measured it; measure again when it does.
+    void document.fonts.ready.then(() => {
+      monaco.editor.remeasureFonts();
+    });
 
     const style = document.createElement('style');
     style.dataset.synclab = 'remote-selections';
@@ -93,8 +98,8 @@ export default function CodeEditor({ text, awareness, language, readOnly, prefs,
   }, [language]);
 
   useEffect(() => {
-    monaco.editor.setTheme(`synclab-${resolved}`);
-  }, [resolved]);
+    applyMonacoTheme(resolved, accent);
+  }, [resolved, accent]);
 
   useEffect(() => {
     const editor = editorRef.current;

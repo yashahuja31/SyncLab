@@ -2,6 +2,7 @@ import * as monaco from 'monaco-editor';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 import { over } from '../../design/color';
+import type { Accent } from '@synclab/shared';
 import { accents, syntax, themes, type ThemeName } from '../../design/tokens';
 
 /** Workers are bundled by Vite and served from this origin (no CDN, CSP worker-src 'self'). */
@@ -18,10 +19,10 @@ const hex = (value: string, base: string): string => {
 };
 const strip = (c: string) => c.replace('#', '');
 
-function defineTheme(name: ThemeName): void {
+function defineTheme(name: ThemeName, accentName: Accent): void {
   const t = themes[name];
   const s = syntax[name];
-  const accent = accents.blue.text[name];
+  const accent = accents[accentName].text[name];
   monaco.editor.defineTheme(`synclab-${name}`, {
     base: name === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
@@ -62,7 +63,39 @@ function defineTheme(name: ThemeName): void {
   });
 }
 
-defineTheme('light');
-defineTheme('dark');
+/**
+ * Define (or redefine) the SyncLab theme for the current accent and apply it. The caret and selection
+ * follow the user's accent color like the rest of the interface.
+ */
+export function applyMonacoTheme(name: ThemeName, accentName: Accent): void {
+  defineTheme(name, accentName);
+  monaco.editor.setTheme(`synclab-${name}`);
+}
+
+defineTheme('light', 'blue');
+defineTheme('dark', 'blue');
+
+/**
+ * Monaco measures character widths once. If the self-hosted code font is still loading at that
+ * moment it measures the fallback font, and the caret drifts away from the text along each line.
+ * Load the font explicitly and remeasure whenever any web font finishes loading.
+ */
+const MONO_FAMILY = '"JetBrains Mono Variable"';
+export function ensureCodeFont(): void {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  const remeasure = () => {
+    monaco.editor.remeasureFonts();
+  };
+  void Promise.all([
+    document.fonts.load(`400 14px ${MONO_FAMILY}`),
+    document.fonts.load(`700 14px ${MONO_FAMILY}`),
+    document.fonts.load(`italic 400 14px ${MONO_FAMILY}`),
+  ])
+    .then(remeasure)
+    .catch(() => undefined);
+  document.fonts.addEventListener('loadingdone', remeasure);
+}
+
+ensureCodeFont();
 
 export { monaco };

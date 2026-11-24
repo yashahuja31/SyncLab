@@ -25,7 +25,7 @@ import { useUi } from './ui-store';
 
 type Command = {
   id: string;
-  group: 'Actions' | 'Rooms';
+  group: 'This room' | 'Actions' | 'Rooms';
   label: string;
   hint?: string;
   icon: ReactNode;
@@ -46,6 +46,7 @@ export function CommandPalette({
   const navigate = useNavigate();
   const { data: rooms } = useRooms();
   const openDialog = useUi((s) => s.open);
+  const contextActions = useUi((s) => s.contextActions);
   const setTheme = useAppearance((s) => s.setTheme);
   const authed = useAuth((s) => s.status === 'authenticated');
 
@@ -142,8 +143,13 @@ export function CommandPalette({
       ),
       run: go(`/rooms/${r.id}`),
     }));
-    return authed ? [...roomCommands, ...actions] : actions;
-  }, [rooms, navigate, openDialog, setTheme, authed]);
+    const here: Command[] = contextActions.map((a) => ({
+      ...a,
+      id: `ctx-${a.id}`,
+      group: 'This room',
+    }));
+    return authed ? [...here, ...roomCommands, ...actions] : actions;
+  }, [rooms, navigate, openDialog, setTheme, authed, contextActions]);
 
   const q = query.trim().toLowerCase();
   const results = q ? commands.filter((c) => c.label.toLowerCase().includes(q)) : commands;
