@@ -22,6 +22,11 @@
   --info: #0065CA;
   --danger-fill: #C4271F;
   --on-fill: #FFFFFF;
+  --brand-ink: #1D1D1F;
+  --brand-caret-a: #0071E3;
+  --brand-caret-b: #FF9F0A;
+  --brand-tile: #1C1C1E;
+  --brand-on-tile: #F5F5F7;
   --success-soft: rgba(28, 118, 55, 0.1);
   --warning-soft: rgba(148, 87, 0, 0.1);
   --danger-soft: rgba(196, 39, 31, 0.1);
@@ -61,6 +66,11 @@
   --info: #5DABFF;
   --danger-fill: #C4271F;
   --on-fill: #FFFFFF;
+  --brand-ink: #F5F5F7;
+  --brand-caret-a: #2997FF;
+  --brand-caret-b: #FF9F0A;
+  --brand-tile: #1C1C1E;
+  --brand-on-tile: #F5F5F7;
   --success-soft: rgba(76, 212, 116, 0.14);
   --warning-soft: rgba(255, 192, 72, 0.14);
   --danger-soft: rgba(255, 128, 121, 0.14);
@@ -101,6 +111,11 @@
     --info: #5DABFF;
     --danger-fill: #C4271F;
     --on-fill: #FFFFFF;
+    --brand-ink: #F5F5F7;
+    --brand-caret-a: #2997FF;
+    --brand-caret-b: #FF9F0A;
+    --brand-tile: #1C1C1E;
+    --brand-on-tile: #F5F5F7;
     --success-soft: rgba(76, 212, 116, 0.14);
     --warning-soft: rgba(255, 192, 72, 0.14);
     --danger-soft: rgba(255, 128, 121, 0.14);
@@ -238,6 +253,11 @@
   --color-info: var(--info);
   --color-danger-fill: var(--danger-fill);
   --color-on-fill: var(--on-fill);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-caret-a: var(--brand-caret-a);
+  --color-brand-caret-b: var(--brand-caret-b);
+  --color-brand-tile: var(--brand-tile);
+  --color-brand-on-tile: var(--brand-on-tile);
   --color-success-soft: var(--success-soft);
   --color-warning-soft: var(--warning-soft);
   --color-danger-soft: var(--danger-soft);

@@ -7,6 +7,7 @@ import {
 import { Check } from 'lucide-react';
 import { RadioGroup } from 'radix-ui';
 import { useState, type SubmitEvent, type ReactNode } from 'react';
+import { useClerk } from '@clerk/react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { ApiError } from '../api/client';
@@ -25,11 +26,12 @@ import { ConfirmDialog } from '../components/ui/Dialog';
 import { Field, Input, PasswordInput } from '../components/ui/Field';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Select } from '../components/ui/Select';
-import { Skeleton } from '../components/ui/Status';
+import { Banner, Skeleton } from '../components/ui/Status';
 import { Switch } from '../components/ui/Switch';
 import { Tabs } from '../components/ui/Tabs';
 import { PRESENCE_NAMES } from '../design/tokens';
 import { presenceVar } from '../lib/presence';
+import { clerkEnabled } from '../lib/clerk-env';
 import { toast } from '../lib/toast';
 
 type Tab = 'appearance' | 'editor' | 'account' | 'shortcuts';
@@ -346,6 +348,26 @@ function PasswordSection() {
   );
 }
 
+function ClerkSecuritySection() {
+  const clerk = useClerk();
+  return (
+    <Section
+      title="Sign-in and security"
+      description="Your email, password and two-step verification are managed by Clerk."
+    >
+      <div>
+        <Button
+          onClick={() => {
+            clerk.openUserProfile();
+          }}
+        >
+          Manage sign-in and security
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
@@ -353,6 +375,7 @@ function DeleteAccountSection() {
   const [error, setError] = useState<string>();
   const del = useDeleteAccount();
   const navigate = useNavigate();
+  const needsPassword = useAuth((st) => st.user?.authProvider !== 'clerk');
   return (
     <Section
       title="Delete account"
@@ -381,12 +404,14 @@ function DeleteAccountSection() {
         description="This cannot be undone. Choose what happens to rooms you own."
         confirmLabel="Delete account"
         onConfirm={async () => {
-          if (!password) {
+          if (needsPassword && !password) {
             setError('Enter your password to confirm.');
             return;
           }
           try {
-            const res = await del.mutateAsync({ password, ownedRooms: owned });
+            const res = await del.mutateAsync(
+              needsPassword ? { password, ownedRooms: owned } : { ownedRooms: owned },
+            );
             useAuth.getState().clear();
             void navigate('/', { replace: true });
             toast('Your account was deleted', {
@@ -435,21 +460,25 @@ function DeleteAccountSection() {
               </label>
             ))}
           </RadioGroup.Root>
-          <Field label="Password" error={error}>
-            {({ id, describedBy, invalid }) => (
-              <PasswordInput
-                id={id}
-                autoComplete="current-password"
-                aria-describedby={describedBy}
-                invalid={invalid}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError(undefined);
-                }}
-              />
-            )}
-          </Field>
+          {needsPassword ? (
+            <Field label="Password" error={error}>
+              {({ id, describedBy, invalid }) => (
+                <PasswordInput
+                  id={id}
+                  autoComplete="current-password"
+                  aria-describedby={describedBy}
+                  invalid={invalid}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError(undefined);
+                  }}
+                />
+              )}
+            </Field>
+          ) : (
+            error && <Banner tone="danger" title={error} />
+          )}
         </div>
       </ConfirmDialog>
     </Section>
@@ -458,6 +487,7 @@ function DeleteAccountSection() {
 
 export default function Settings() {
   const [params, setParams] = useSearchParams();
+  const user = useAuth((s) => s.user);
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'appearance';
   return (
     <main className="flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 md:px-8 md:py-8">
@@ -477,7 +507,11 @@ export default function Settings() {
             content: (
               <>
                 <ProfileSection />
-                <PasswordSection />
+                {user?.authProvider === 'clerk' && clerkEnabled ? (
+                  <ClerkSecuritySection />
+                ) : (
+                  <PasswordSection />
+                )}
                 <DeleteAccountSection />
               </>
             ),

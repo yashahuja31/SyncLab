@@ -59,6 +59,25 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, 'http_error', 'Something went wrong on our side. Try again.');
 }
 
+/**
+ * Source of bearer tokens for an external identity provider (Clerk). When set, it replaces the
+ * in-memory SyncLab token and the refresh-cookie flow. `fresh` bypasses the provider's cache.
+ */
+export type TokenProvider = (fresh: boolean) => Promise<string | null>;
+let tokenProvider: TokenProvider | null = null;
+
+export function setTokenProvider(provider: TokenProvider | null): void {
+  tokenProvider = provider;
+}
+
+/**
+ * True only when the server rejected the session itself (401/403). Network failures, rate limits
+ * and server errors are temporary and must not sign the user out (they keep a valid cookie).
+ */
+export function sessionEnded(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403);
+}
+
 let refreshing: Promise<AuthResponse> | null = null;
 
 /**
@@ -68,11 +87,16 @@ let refreshing: Promise<AuthResponse> | null = null;
 export function refreshSession(): Promise<AuthResponse> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { [CSRF_HEADER]: readCookie(AUTH_COOKIES.csrf) ?? '' },
-      });
+      let res: Response;
+      try {
+        res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { [CSRF_HEADER]: readCookie(AUTH_COOKIES.csrf) ?? '' },
+        });
+      } catch {
+        throw NETWORK_ERROR;
+      }
       if (!res.ok) throw await toApiError(res);
       const body = AuthResponseSchema.parse(await res.json());
       useAuth.getState().setSession(body.user, body.accessToken, body.expiresIn);
@@ -97,11 +121,14 @@ export async function api<T>(
   path: string,
   { method = 'GET', body, auth = true, signal }: RequestOptions = {},
 ): Promise<T> {
+  let forceFreshToken = false;
   const send = async (): Promise<Response> => {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (auth) {
-      const token = useAuth.getState().accessToken;
+      const token = tokenProvider
+        ? await tokenProvider(forceFreshToken)
+        : useAuth.getState().accessToken;
       if (token) headers.authorization = `Bearer ${token}`;
     }
     try {
@@ -120,6 +147,7 @@ export async function api<T>(
 
   if (
     auth &&
+    !tokenProvider &&
     useAuth.getState().status === 'authenticated' &&
     Date.now() > useAuth.getState().expiresAt - EXPIRY_MARGIN_MS
   ) {
@@ -134,13 +162,22 @@ export async function api<T>(
       err.code === 'invalid_token' ||
       err.code === 'missing_token'
     ) {
-      try {
-        await refreshSession();
-      } catch {
-        useAuth.getState().clear('expired');
-        throw err;
+      if (tokenProvider) {
+        // Clerk tokens are short-lived; ask Clerk for a fresh one and retry once.
+        forceFreshToken = true;
+      } else {
+        try {
+          await refreshSession();
+        } catch (refreshErr) {
+          if (sessionEnded(refreshErr)) useAuth.getState().clear('expired');
+          throw sessionEnded(refreshErr) ? err : refreshErr;
+        }
       }
       res = await send();
+      if (res.status === 401 && tokenProvider) {
+        useAuth.getState().clear('expired');
+        throw await toApiError(res);
+      }
     } else {
       if (err.code === 'account_deleted') useAuth.getState().clear('deleted');
       throw err;

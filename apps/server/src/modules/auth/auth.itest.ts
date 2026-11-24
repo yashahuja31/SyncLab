@@ -31,7 +31,7 @@ describe('registration', () => {
     expect(user.cookies[AUTH_COOKIES.refresh]).toBeTypeOf('string');
     expect(user.cookies[AUTH_COOKIES.csrf]).toBeTypeOf('string');
     const row = await ctx.db.user.findUniqueOrThrow({ where: { username: 'ada' } });
-    expect(row.passwordHash.startsWith('$argon2id$')).toBe(true);
+    expect(row.passwordHash?.startsWith('$argon2id$')).toBe(true);
   });
 
   it('sets the refresh cookie httpOnly, SameSite=Strict and scoped to /api/auth', async () => {

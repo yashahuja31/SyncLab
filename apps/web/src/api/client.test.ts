@@ -10,6 +10,7 @@ const ME: Me = {
   avatarColor: 3,
   email: 'ada@example.test',
   createdAt: '2026-01-01T00:00:00.000Z',
+  authProvider: 'local',
 };
 
 const json = (status: number, body: unknown) =>

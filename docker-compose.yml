@@ -33,11 +33,17 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
     image: synclab/web:local
     restart: unless-stopped
+    environment:
+      CLERK_CSP_HOSTS: ${CLERK_CSP_HOSTS:-}
     read_only: true
     tmpfs:
       - /tmp
+      # The nginx template step writes the rendered config here at start-up.
+      - /etc/nginx/conf.d
     networks: [edge]
 
   server:

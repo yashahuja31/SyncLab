@@ -21,8 +21,10 @@ model User {
   /// Lowercased, unique handle used for login together with email.
   username     String    @unique @db.VarChar(32)
   email        String    @unique @db.VarChar(254)
-  /// argon2id hash. Plain passwords are never stored.
-  passwordHash String    @map("password_hash")
+  /// argon2id hash. Plain passwords are never stored. Null for accounts that sign in through Clerk.
+  passwordHash String?   @map("password_hash")
+  /// Clerk user id when the account signs in through Clerk (optional auth provider, see D25).
+  clerkId      String?   @unique @map("clerk_id") @db.VarChar(64)
   displayName  String    @map("display_name") @db.VarChar(64)
   avatarColor  Int       @default(0) @map("avatar_color") @db.SmallInt
   failedLogins Int       @default(0) @map("failed_logins")

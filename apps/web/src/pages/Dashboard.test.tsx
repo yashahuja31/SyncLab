@@ -15,6 +15,7 @@ const ME: Me = {
   avatarColor: 3,
   email: 'ada@example.test',
   createdAt: '2026-01-01T00:00:00.000Z',
+  authProvider: 'local',
 };
 const GRACE: PublicUser = {
   id: '00000000-0000-4000-8000-000000000002',

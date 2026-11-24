@@ -28,6 +28,13 @@ export type ThemeColors = {
   info: string;
   'danger-fill': string;
   'on-fill': string;
+  /** Logo: brace strokes and the two collaborator carets (fixed brand colors, see logos/). */
+  'brand-ink': string;
+  'brand-caret-a': string;
+  'brand-caret-b': string;
+  /** App-icon tile and the strokes drawn on it (identical in both themes). */
+  'brand-tile': string;
+  'brand-on-tile': string;
 };
 
 export const themes: Record<ThemeName, ThemeColors> = {
@@ -52,6 +59,11 @@ export const themes: Record<ThemeName, ThemeColors> = {
     info: '#0065CA',
     'danger-fill': '#C4271F',
     'on-fill': '#FFFFFF',
+    'brand-ink': '#1D1D1F',
+    'brand-caret-a': '#0071E3',
+    'brand-caret-b': '#FF9F0A',
+    'brand-tile': '#1C1C1E',
+    'brand-on-tile': '#F5F5F7',
   },
   dark: {
     canvas: '#101012',
@@ -74,6 +86,11 @@ export const themes: Record<ThemeName, ThemeColors> = {
     info: '#5DABFF',
     'danger-fill': '#C4271F',
     'on-fill': '#FFFFFF',
+    'brand-ink': '#F5F5F7',
+    'brand-caret-a': '#2997FF',
+    'brand-caret-b': '#FF9F0A',
+    'brand-tile': '#1C1C1E',
+    'brand-on-tile': '#F5F5F7',
   },
 };
 

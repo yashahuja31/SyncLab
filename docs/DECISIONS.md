@@ -97,3 +97,18 @@ The SPA keeps the access token in memory only (never `localStorage`). On load it
 ## D24. Room route ships before the workspace
 
 `/rooms/:id` exists from Phase 4 so the dashboard, palette and invite flow have a real destination, and so the no-access (403) and room-deleted (404) states are designed and tested early. Phase 5 replaces its body with the collaborative workspace.
+
+## D25. Clerk sign-in is optional, enabled by its keys
+
+The project owner asked for Clerk sign-in. The specification also requires SyncLab to run self-hosted with no external services at runtime. Both hold:
+
+- With `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` set, sign-in and sign-up pages render Clerk's components, themed from the design tokens. The API accepts Clerk session tokens (RS256, verified with `@clerk/backend`; networkless when `CLERK_JWT_KEY` is set) next to SyncLab's own HS256 tokens. The algorithm in the JWT header decides which verifier runs.
+- The first request from a Clerk user provisions a local account (`users.clerk_id`). It links an existing account only when Clerk reports the email as **verified**. An unverified email that already belongs to someone never links and is not reused (the new account gets a `@clerk.invalid` placeholder). This prevents account takeover through an unverified address.
+- Clerk accounts have no SyncLab password (`password_hash` is nullable). Password sign-in for them fails like an unknown user (same timing). Password change returns `password_managed_externally`, and Settings links to Clerk's profile instead. Account deletion needs no password and also deletes the Clerk user (best effort).
+- Without the keys nothing loads from Clerk. The built-in accounts, the demo seed and every test work offline. With Clerk on, the demo accounts remain reachable through "Use a SyncLab account" (`/login?local=1`).
+- WebSocket tickets, rooms and roles are unchanged: every route sees a local user id whichever provider signed the user in.
+- In Docker, the web image needs the publishable key at build time, and `CLERK_CSP_HOSTS` adds Clerk's domains to the nginx CSP. It is empty by default, so the strict CSP is unchanged when Clerk is off.
+
+## D26. Brand: braces and carets
+
+The project owner supplied the final brand (`logos/D-braces-carets`): curly braces around two text carets, blue and orange, for two collaborators in one block of code. `Logo.tsx` reproduces the supplied paths (mark and outlined wordmark). The brace and caret colors are brand tokens (`brand-ink`, `brand-caret-a/b`), so the mark follows light and dark themes. The supplied `app-icon.svg` is the favicon source for `npm run icons`.

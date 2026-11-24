@@ -10,6 +10,10 @@ const csv = z.string().transform((v) =>
     .filter((s) => s.length > 0),
 );
 
+/** Treat `KEY=` (empty) in .env the same as an unset variable. */
+const blankAsUndefined = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema);
+
 const int = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
 const EnvSchema = z.object({
@@ -47,6 +51,11 @@ const EnvSchema = z.object({
   YJS_COMPACT_EVERY_UPDATES: int(200),
   YJS_COMPACT_DEBOUNCE_MS: int(10_000),
   YJS_IDLE_EVICT_MS: int(60_000),
+  CLERK_SECRET_KEY: blankAsUndefined(
+    z.string().startsWith('sk_', 'CLERK_SECRET_KEY must start with sk_').optional(),
+  ),
+  CLERK_JWT_KEY: blankAsUndefined(z.string().optional()),
+  CLERK_AUTHORIZED_PARTIES: blankAsUndefined(csv.optional()),
 });
 
 export type Limits = {
@@ -85,6 +94,8 @@ export type Config = {
   defaultJoinRole: 'editor' | 'viewer';
   execution: { retentionSec: number; historyLimit: number };
   yjs: { compactEveryUpdates: number; compactDebounceMs: number; idleEvictMs: number };
+  /** Optional Clerk sign-in (D25). Null when CLERK_SECRET_KEY is not set. */
+  clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
 };
 
 export class ConfigError extends Error {}
@@ -138,5 +149,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       compactDebounceMs: e.YJS_COMPACT_DEBOUNCE_MS,
       idleEvictMs: e.YJS_IDLE_EVICT_MS,
     },
+    clerk: e.CLERK_SECRET_KEY
+      ? {
+          secretKey: e.CLERK_SECRET_KEY,
+          // PEM keys in .env are usually written on one line with literal "\n" sequences.
+          jwtKey: e.CLERK_JWT_KEY?.replaceAll('\\n', '\n'),
+          authorizedParties: e.CLERK_AUTHORIZED_PARTIES ?? e.CORS_ORIGINS,
+        }
+      : null,
   };
 }

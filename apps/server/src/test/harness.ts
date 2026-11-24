@@ -4,6 +4,7 @@ import { buildApp, type BuiltApp } from '../app.js';
 import { loadConfig, type Config } from '../config.js';
 import { MemoryControlBus } from '../lib/control-bus.js';
 import { createDb, type Db } from '../lib/db.js';
+import type { ClerkGateway } from '../modules/auth/clerk.js';
 import { testUrls } from './env.js';
 
 export type TestContext = BuiltApp & {
@@ -36,14 +37,14 @@ export async function resetState(db: Db, redis: Redis): Promise<void> {
 
 export async function createTestContext(
   overrides: Record<string, string> = {},
-  { reset = true }: { reset?: boolean } = {},
+  { reset = true, clerk = null }: { reset?: boolean; clerk?: ClerkGateway | null } = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createDb(config.databaseUrl);
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1 });
   if (reset) await resetState(db, redis);
   const bus = new MemoryControlBus();
-  const built = await buildApp({ config, db, redis, bus, readinessChecks: [] });
+  const built = await buildApp({ config, db, redis, bus, clerk, readinessChecks: [] });
   return { ...built, db, redis, bus, config };
 }
 

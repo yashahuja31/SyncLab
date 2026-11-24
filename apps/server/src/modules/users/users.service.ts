@@ -9,6 +9,7 @@ import type {
 import { PreferencesSchema } from '@synclab/shared';
 import type { UserPreferences } from '../../generated/prisma/client.js';
 import type { ControlBus, ControlEvent } from '../../lib/control-bus.js';
+import type { ClerkAccounts } from '../auth/clerk.js';
 import type { Db } from '../../lib/db.js';
 import { badRequest, unauthorized } from '../../lib/errors.js';
 import { toMe, type AuthService } from '../auth/auth.service.js';
@@ -30,6 +31,7 @@ export class UsersService {
     private readonly db: Db,
     private readonly auth: AuthService,
     private readonly bus: ControlBus,
+    private readonly clerk: ClerkAccounts | null = null,
   ) {}
 
   async me(userId: string): Promise<Me> {
@@ -74,6 +76,12 @@ export class UsersService {
   async changePassword(userId: string, input: ChangePasswordRequest): Promise<void> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user) throw unauthorized('Your account no longer exists.', 'account_deleted');
+    if (!user.passwordHash) {
+      throw badRequest(
+        'Your password is managed by your sign-in provider. Change it there.',
+        'password_managed_externally',
+      );
+    }
     if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
       throw badRequest('Your current password is incorrect.', 'wrong_password', [
         { path: 'currentPassword', message: 'Your current password is incorrect.' },
@@ -97,7 +105,8 @@ export class UsersService {
   ): Promise<{ transferred: number; deleted: number }> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (!user) throw unauthorized('Your account no longer exists.', 'account_deleted');
-    if (!(await verifyPassword(user.passwordHash, input.password))) {
+    // Accounts with a SyncLab password must confirm it; Clerk accounts are confirmed by their session.
+    if (user.passwordHash && !(await verifyPassword(user.passwordHash, input.password ?? ''))) {
       throw badRequest('That password is incorrect.', 'wrong_password', [
         { path: 'password', message: 'That password is incorrect.' },
       ]);
@@ -151,6 +160,11 @@ export class UsersService {
     });
 
     for (const e of events) await this.bus.publish(e);
+    if (user.clerkId && this.clerk) {
+      this.clerk.forget(user.clerkId);
+      // Best effort: the local account is already gone; a Clerk failure must not resurrect it.
+      await this.clerk.gateway.deleteUser(user.clerkId).catch(() => undefined);
+    }
     return { transferred, deleted };
   }
 }

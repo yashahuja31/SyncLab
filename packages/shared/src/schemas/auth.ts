@@ -61,7 +61,11 @@ export const PublicUserSchema = z.object({
 });
 export type PublicUser = z.infer<typeof PublicUserSchema>;
 
+export const AUTH_PROVIDERS = ['local', 'clerk'] as const;
+
 export const MeSchema = PublicUserSchema.extend({
+  /** "clerk" accounts sign in through Clerk and have no SyncLab password. */
+  authProvider: z.enum(AUTH_PROVIDERS),
   email: z.string(),
   createdAt: z.iso.datetime(),
 });

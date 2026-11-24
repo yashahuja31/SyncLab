@@ -86,10 +86,17 @@ describe('AccentPicker', () => {
 });
 
 describe('Logo', () => {
-  it('shows the wordmark and hides the decorative mark', () => {
+  it('names the outlined wordmark and hides the decorative mark', () => {
     const { container } = render(<Logo />);
-    expect(container.textContent).toBe('SyncLab');
-    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    // The supplied lockup draws "SyncLab" as outlined paths, so it is exposed as a named image.
+    expect(screen.getByRole('img', { name: 'SyncLab' }).tagName.toLowerCase()).toBe('svg');
+    const [mark] = container.querySelectorAll('svg');
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    expect(mark?.querySelectorAll('path')).toHaveLength(4);
+  });
+
+  it('places the mark on the app-icon tile when asked', () => {
+    const { container } = render(<LogoMark size={32} tile />);
     expect(container.querySelector('svg rect')).not.toBeNull();
   });
 

@@ -29,7 +29,8 @@ import { SyncServer } from './modules/sync/sync-server.js';
 import { TicketStore } from './modules/sync/tickets.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
-import { createAuthenticate } from './plugins/auth.js';
+import { ClerkAccounts, type ClerkGateway } from './modules/auth/clerk.js';
+import { createAuthenticate, createTokenResolver } from './plugins/auth.js';
 import { registerHealthRoutes, type ReadinessCheck } from './routes/health.js';
 
 export type AppDeps = {
@@ -38,6 +39,8 @@ export type AppDeps = {
   redis: Redis;
   bus: ControlBus;
   readinessChecks: ReadinessCheck[];
+  /** Clerk gateway when Clerk sign-in is configured (D25); tests pass a fake. */
+  clerk?: ClerkGateway | null;
 };
 
 export type Services = {
@@ -47,6 +50,7 @@ export type Services = {
   rooms: RoomsService;
   tickets: TicketStore;
   sync: SyncServer;
+  clerk: ClerkAccounts | null;
 };
 
 export type BuiltApp = { app: FastifyInstance; services: Services; markShuttingDown: () => void };
@@ -58,7 +62,9 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
   const auth = new AuthService(deps.db, deps.config, tokens);
   const tickets = new TicketStore(deps.redis, deps.config.wsTicketTtlSec);
   const persistence = new YjsPersistence(deps.db, log);
+  const clerk = deps.clerk ? new ClerkAccounts(deps.db, deps.clerk) : null;
   return {
+    clerk,
     tickets,
     sync: new SyncServer({
       config: deps.config,
@@ -70,7 +76,7 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
     }),
     tokens,
     auth,
-    users: new UsersService(deps.db, auth, deps.bus),
+    users: new UsersService(deps.db, auth, deps.bus, clerk),
     rooms: new RoomsService(deps.db, deps.config, deps.bus),
   };
 }
@@ -195,7 +201,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   app.addHook('preClose', async () => {
     await services.sync.shutdown();
   });
-  const authenticate = createAuthenticate(services.tokens);
+  const authenticate = createAuthenticate(createTokenResolver(services.tokens, services.clerk));
 
   registerHealthRoutes(app, deps.readinessChecks, () => shuttingDown);
 

@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { RedisControlBus } from './lib/control-bus.js';
 import { createDb } from './lib/db.js';
+import { createClerkGateway } from './modules/auth/clerk.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -18,6 +19,7 @@ async function main(): Promise<void> {
     db,
     redis,
     bus,
+    clerk: config.clerk ? createClerkGateway(config.clerk) : null,
     readinessChecks: [
       {
         name: 'postgres',

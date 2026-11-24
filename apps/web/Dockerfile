@@ -3,6 +3,9 @@
 
 FROM node:24-alpine AS build
 WORKDIR /app
+# Optional Clerk sign-in: the publishable key is public and baked into the bundle at build time.
+ARG VITE_CLERK_PUBLISHABLE_KEY=
+ENV VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY}
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
@@ -15,7 +18,8 @@ COPY apps/web apps/web
 RUN npm run build -w @synclab/shared && npm run build -w @synclab/web
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
+ENV CLERK_CSP_HOSTS=
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \

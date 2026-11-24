@@ -26,6 +26,7 @@ export function toMe(user: User): Me {
     avatarColor: user.avatarColor,
     email: user.email,
     createdAt: user.createdAt.toISOString(),
+    authProvider: user.clerkId ? 'clerk' : 'local',
   };
 }
 
@@ -72,7 +73,8 @@ export class AuthService {
     const user = await this.db.user.findFirst({
       where: { OR: [{ username: input.identifier }, { email: input.identifier }] },
     });
-    if (!user) {
+    // Unknown users and Clerk-only accounts (no SyncLab password) get the same answer and timing.
+    if (!user?.passwordHash) {
       await verifyAgainstDummy(input.password);
       throw unauthorized(INVALID_CREDENTIALS, 'invalid_credentials');
     }

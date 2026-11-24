@@ -35,7 +35,12 @@ export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
 export const OWNED_ROOM_ACTIONS = ['transfer', 'delete'] as const;
 
 export const DeleteAccountRequestSchema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm.').max(PASSWORD_MAX_LENGTH),
+  /** Required for accounts with a SyncLab password; Clerk accounts are confirmed by their session. */
+  password: z
+    .string()
+    .min(1, 'Enter your password to confirm.')
+    .max(PASSWORD_MAX_LENGTH)
+    .optional(),
   /** What to do with rooms this user owns: hand them to the longest-standing editor, or delete them. */
   ownedRooms: z.enum(OWNED_ROOM_ACTIONS),
 });

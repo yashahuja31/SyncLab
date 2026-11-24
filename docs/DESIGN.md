@@ -138,7 +138,7 @@ Dialogs scale from 0.96 to 1 and fade in. Sheets slide 16 px. Popovers move 4 px
 
 ## Iconography
 
-Lucide only, at a **1.5 px** stroke, sized 16 (inline, menus, buttons) and 20 (toolbars). Icons inherit `currentColor`. Whiteboard tool icons are custom SVGs drawn on the same 24 px grid with the same stroke. The SyncLab mark is an inline SVG of a tiny editor: two lines of code inside rounded brackets, with a collaborator's caret in the accent color. An earlier caret-with-flag version read as the letter "r" at small sizes and was replaced during review. The favicon, app icons and Open Graph image are generated from it by `scripts/gen-icons.ts`.
+Lucide only, at a **1.5 px** stroke, sized 16 (inline, menus, buttons) and 20 (toolbars). Icons inherit `currentColor`. Whiteboard tool icons are custom SVGs drawn on the same 24 px grid with the same stroke. The SyncLab mark (supplied in `logos/D-braces-carets`, D26) is a pair of curly braces holding two text carets, blue and orange: two collaborators in one block of code. `Logo.tsx` renders the supplied paths with brand tokens, so it adapts to light and dark. The wordmark is the supplied outlined lockup ("Sync" in `fg`, "Lab" in `fg-secondary`). The favicon, app icons and Open Graph image are generated from it by `scripts/gen-icons.ts`.
 
 ## Themes
 

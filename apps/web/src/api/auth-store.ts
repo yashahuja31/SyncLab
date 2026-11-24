@@ -13,7 +13,14 @@ type AuthState = {
   accessToken: string | null;
   expiresAt: number;
   signedOutReason: SignedOutReason;
-  setSession: (user: Me, accessToken: string, expiresInSec: number) => void;
+  /** Where the session came from: SyncLab's own sign-in, or Clerk (D25). */
+  provider: 'local' | 'clerk' | null;
+  setSession: (
+    user: Me,
+    accessToken: string,
+    expiresInSec: number,
+    provider?: 'local' | 'clerk',
+  ) => void;
   setUser: (user: Me) => void;
   clear: (reason?: SignedOutReason) => void;
 };
@@ -24,13 +31,15 @@ export const useAuth = create<AuthState>((set) => ({
   accessToken: null,
   expiresAt: 0,
   signedOutReason: null,
-  setSession: (user, accessToken, expiresInSec) => {
+  provider: null,
+  setSession: (user, accessToken, expiresInSec, provider = 'local') => {
     set({
       status: 'authenticated',
       user,
       accessToken,
       expiresAt: Date.now() + expiresInSec * 1000,
       signedOutReason: null,
+      provider,
     });
   },
   setUser: (user) => {
@@ -43,6 +52,7 @@ export const useAuth = create<AuthState>((set) => ({
       accessToken: null,
       expiresAt: 0,
       signedOutReason: reason,
+      provider: null,
     });
   },
 }));
