@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
   bounds,
+  DEFAULT_VIEWPORT,
   hitTest,
+  initialViewport,
   resize,
   screenToWorld,
   simplifyPoints,
@@ -34,6 +36,32 @@ const rect = (id: string, x = 0, y = 0, fill: 'none' | 'blue' = 'none'): RectSha
   w: 100,
   h: 50,
   fill,
+});
+
+describe('initial viewport', () => {
+  const size = { w: 800, h: 600 };
+
+  it('waits until the canvas has a size and there is something drawn', () => {
+    expect(initialViewport([rect('a')], { w: 0, h: 0 })).toBeUndefined();
+    expect(initialViewport([], size)).toBeUndefined();
+  });
+
+  it('keeps the default view when the drawing is already visible', () => {
+    expect(initialViewport([rect('a', 10, 10)], size)).toBeNull();
+  });
+
+  it('moves a drawing that starts above the default view into sight at 100%', () => {
+    const v = initialViewport([rect('a', 0, -84)], size);
+    expect(v).toEqual({ zoom: 1, x: -40, y: -124 });
+    expect(v).not.toEqual(DEFAULT_VIEWPORT);
+  });
+
+  it('zooms out (never in) to fit a large drawing, down to 25%', () => {
+    const wide = { ...rect('w', 0, 0), w: 1440 };
+    expect(initialViewport([wide], size)?.zoom).toBe(0.5);
+    const huge = { ...rect('h', 0, 0), w: 100_000 };
+    expect(initialViewport([huge], size)?.zoom).toBe(0.25);
+  });
 });
 
 describe('geometry', () => {

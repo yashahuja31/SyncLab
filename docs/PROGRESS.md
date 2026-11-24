@@ -151,9 +151,17 @@ Validation: typecheck, lint and format are clean in every workspace; production 
 - Whiteboard: pen strokes stop growing at the schema's point limit (longer strokes would have been rejected on read and vanished); text input respects the 2,000-character limit; editing existing text keeps its own color.
 - Server: `RedisControlBus.whenReady`, and the server listens only after it is subscribed (D29). This race was found by the new control bus integration test (3 tests).
 
+Audit before phase 7 (2026-11-24):
+
+- Server: messages that arrived while an idle room was loading from Postgres were dropped, so the first person into that room never received the document (D30). Found while capturing screenshots; covered by a regression test.
+- Docker: the web container returned 502 for every page because nginx could not write its rendered config (D31).
+- Web: avatar initials for yourself showed "A(" from the "(you)" suffix; initials now skip words that do not start with a letter or digit.
+- Whiteboard: a board whose drawing lies outside the default view now opens showing it (the seeded title was off-screen).
+- Removed the unused `EventsHub.roomCount`; the component gallery route exists only in development builds.
+- `scripts/capture-screenshots.ts` now captures the workspace (editor, whiteboard, viewer mode, members dialog). The landing hero is taken from the workspace. The script prepares the seeded demo room through the sync protocol and sets the demo users' stored theme for each pass, restoring it afterwards.
+
 Still to do before phases 5 and 6 count as fully verified:
 
-- Screenshot design review of the workspace and whiteboard. This needs the API dev server, which Claude Code stopped for low system memory.
 - `/phase-check` for phases 5 and 6. The Postman run needs the Docker server image rebuilt for the `clerk_identity` migration.
 - E2E (Playwright, two browsers) for co-editing and drawing: Phase 9.
 

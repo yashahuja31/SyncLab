@@ -43,7 +43,7 @@ services:
     tmpfs:
       - /tmp
       # The nginx template step writes the rendered config here at start-up.
-      - /etc/nginx/conf.d
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
     networks: [edge]
 
   server:

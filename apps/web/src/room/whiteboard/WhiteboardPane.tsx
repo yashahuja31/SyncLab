@@ -32,8 +32,10 @@ import { useAppearance } from '../../theme/appearance';
 import type { PresenceUser } from '../editor/presence-styles';
 import {
   bounds,
+  DEFAULT_VIEWPORT,
   handlePosition,
   handlesFor,
+  initialViewport,
   resize,
   screenToWorld,
   simplifyPoints,
@@ -149,14 +151,16 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
   const [strokeWidth, setStrokeWidth] = useState<number>(2);
   const [selection, setSelection] = useState<Set<string>>(new Set());
   // Mirror of viewportRef for rendering overlays (text editor position, zoom label).
-  const [view, setView] = useState<Viewport>({ x: -40, y: -40, zoom: 1 });
+  const [view, setView] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   const [spaceDown, setSpaceDown] = useState(false);
 
   // Mutable scene state read by the paint loop.
   const shapesRef = useRef<Shape[]>([]);
-  const viewportRef = useRef<Viewport>({ x: -40, y: -40, zoom: 1 });
+  const viewportRef = useRef<Viewport>(DEFAULT_VIEWPORT);
+  // Set once the opening view has been decided (see reveal below).
+  const revealed = useRef(false);
   const selectionRef = useRef(selection);
   const draftRef = useRef<Shape | null>(null);
   const interaction = useRef<Interaction>({ kind: 'idle' });
@@ -221,10 +225,28 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
     if (!frame.current) frame.current = requestAnimationFrame(paint);
   }, [paint]);
 
+  // The first time both the drawing and the canvas size are known, bring a drawing that lies
+  // outside the default view into sight, unless the user has already panned or zoomed.
+  const reveal = useCallback(() => {
+    if (revealed.current) return;
+    if (viewportRef.current !== DEFAULT_VIEWPORT) {
+      revealed.current = true;
+      return;
+    }
+    const next = initialViewport(shapesRef.current, sizeRef.current);
+    if (next === undefined) return;
+    revealed.current = true;
+    if (next) {
+      viewportRef.current = next;
+      setView(next);
+    }
+  }, []);
+
   // Document → shapes (validated), and history availability.
   useEffect(() => {
     const sync = () => {
       shapesRef.current = readShapes(b);
+      reveal();
       const ids = new Set(shapesRef.current.map((s) => s.id));
       setSelection((sel) => {
         const kept = [...sel].filter((id) => ids.has(id));
@@ -249,7 +271,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       awareness.off('change', invalidate);
       awareness.setLocalStateField('pointer', null);
     };
-  }, [b, undo, awareness, invalidate]);
+  }, [b, undo, awareness, invalidate, reveal]);
 
   useEffect(
     () => () => {
@@ -280,13 +302,14 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       cv.height = Math.max(1, Math.round(height * dpr));
       cv.style.width = `${String(width)}px`;
       cv.style.height = `${String(height)}px`;
+      reveal();
       invalidate();
     });
     ro.observe(el);
     return () => {
       ro.disconnect();
     };
-  }, [invalidate]);
+  }, [invalidate, reveal]);
 
   const setViewport = useCallback(
     (v: Viewport) => {
@@ -602,7 +625,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
     const r = unionBounds(shapesRef.current);
     const { w, h } = sizeRef.current;
     if (!r || w === 0) {
-      setViewport({ x: -40, y: -40, zoom: 1 });
+      setViewport(DEFAULT_VIEWPORT);
       return;
     }
     const zoom = Math.min(

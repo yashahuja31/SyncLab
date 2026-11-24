@@ -44,3 +44,21 @@ Captured with `npm run screenshots` (signed in as the seeded demo users): landin
 All eight fixes confirmed in the recaptured images.
 
 Known and accepted for now: the landing hero shows the dashboard because the collaborative workspace does not exist until Phases 5–7. It will be recaptured from the workspace then. Two rooms named "Test room" and "Test" in the development database came from manual API testing and appear in these captures; final report figures will be captured from a clean seeded database (Phase 9).
+
+## Phases 5 and 6: workspace and whiteboard (2026-11-24)
+
+Captured with `SCREENSHOT_BASE_URL=http://localhost:8088 npm run screenshots` against the Docker stack: everything above plus the workspace (editor and whiteboard side by side), the same room as a viewer, and the members dialog, at desktop and phone sizes in light and dark (60 images). The landing hero is now taken from the workspace. No console errors.
+
+### Round 1
+
+| #   | Finding                                                                                                                                      | Fix                                                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Your own avatar in the room toolbar read "A(": the initials included the "(you)" suffix.                                                     | Initials skip words that do not start with a letter or digit; the suffix stays in the tooltip and accessible name.                                            |
+| 2   | The sketch's title sat above the board's opening view, so nobody saw it without panning.                                                     | A board whose drawing is outside the default view opens scrolled (and if needed zoomed out) to show it, unless you have already panned or zoomed.             |
+| 3   | The "light" captures of signed-in screens were dark: the stored profile theme wins over the browser at sign-in.                              | The capture script sets the demo users' stored theme for each pass and restores it afterwards.                                                                |
+| 4   | The demo room showed Python code with the language set to C++, and one cell label had been nudged by hand, so the figure looked broken.      | The capture script puts the seeded demo room back to its seeded language and shapes through the sync protocol before capturing (other content is left alone). |
+| 5   | Capturing first failed with a 502 on every page, then the room never loaded its document. Both were real bugs (D31, D30), not design issues. | Fixed in the compose file and the sync server.                                                                                                                |
+
+### Round 2
+
+All fixes confirmed in the recaptured images. Viewer mode shows the banner, a disabled language picker and only the select and pan tools; the members dialog lists roles with the owner badge.

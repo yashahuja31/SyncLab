@@ -198,12 +198,14 @@ export class SyncServer {
     this.userConnections.set(auth.userId, count + 1);
     this.alive.add(ws);
     ws.on('pong', () => this.alive.add(ws));
-    ws.off('message', bufferMessage);
 
     if (channel === 'events') {
+      ws.off('message', bufferMessage);
       this.acceptEvents(ws, auth);
     } else {
-      await this.acceptSync(ws, auth, buffered);
+      // Keep buffering while the room loads: clients send sync step 1 as soon as the socket opens,
+      // and a message dropped here would leave them without the document.
+      await this.acceptSync(ws, auth, buffered, () => ws.off('message', bufferMessage));
     }
   }
 
@@ -254,8 +256,14 @@ export class SyncServer {
     });
   }
 
-  private async acceptSync(ws: WebSocket, auth: Authorized, buffered: Uint8Array[]): Promise<void> {
+  private async acceptSync(
+    ws: WebSocket,
+    auth: Authorized,
+    buffered: Uint8Array[],
+    stopBuffering: () => void,
+  ): Promise<void> {
     const room = await this.getRoom(auth.roomId);
+    stopBuffering();
     if (!room) {
       ws.close(WS_CLOSE.roomDeleted, 'Room deleted');
       this.releaseUser(auth.userId);

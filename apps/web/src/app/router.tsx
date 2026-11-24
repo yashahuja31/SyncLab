@@ -39,7 +39,10 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: '/dev/components', lazy: page(() => import('../pages/dev/ComponentGallery')) },
+      // The design-system gallery is a development tool; production builds leave it out entirely.
+      ...(import.meta.env.DEV
+        ? [{ path: '/dev/components', lazy: page(() => import('../pages/dev/ComponentGallery')) }]
+        : []),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

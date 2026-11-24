@@ -8,6 +8,39 @@ export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'start'
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 8;
 
+/** Where a board opens: the origin just inside the top-left corner, at 100%. */
+export const DEFAULT_VIEWPORT: Viewport = { x: -40, y: -40, zoom: 1 };
+
+const REVEAL_MARGIN = 40;
+/** Height kept clear for the floating tool palette at the bottom of the board. */
+const REVEAL_PALETTE_SPACE = 80;
+
+/**
+ * The viewport to open a board at so its drawing is visible. Returns `undefined` while there is
+ * nothing to decide (no size yet, or no shapes), `null` when the default view already shows the
+ * whole drawing, and otherwise a view with the drawing's top-left corner just inside the
+ * viewport, zoomed out (never in) so that as much of it as possible fits.
+ */
+export function initialViewport(
+  shapes: Shape[],
+  size: { w: number; h: number },
+): Viewport | null | undefined {
+  if (size.w <= 0 || size.h <= 0) return undefined;
+  const r = unionBounds(shapes);
+  if (!r) return undefined;
+  const v = DEFAULT_VIEWPORT;
+  const visible =
+    r.x >= v.x &&
+    r.y >= v.y &&
+    r.x + r.w <= v.x + size.w &&
+    r.y + r.h <= v.y + size.h - REVEAL_PALETTE_SPACE;
+  if (visible) return null;
+  const fitW = (size.w - 2 * REVEAL_MARGIN) / Math.max(r.w, 1);
+  const fitH = (size.h - 2 * REVEAL_MARGIN - REVEAL_PALETTE_SPACE) / Math.max(r.h, 1);
+  const zoom = Math.max(0.25, Math.min(1, fitW, fitH));
+  return { zoom, x: r.x - REVEAL_MARGIN / zoom, y: r.y - REVEAL_MARGIN / zoom };
+}
+
 /** Approximate text box: monospace-ish width estimate is enough for hit tests and selection. */
 export function textBox(s: Extract<Shape, { type: 'text' }>): Rect {
   const lines = s.text.split('\n');

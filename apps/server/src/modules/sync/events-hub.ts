@@ -39,8 +39,4 @@ export class EventsHub {
   all(): EventsConnection[] {
     return [...this.rooms.values()].flatMap((s) => [...s]);
   }
-
-  roomCount(): number {
-    return this.rooms.size;
-  }
 }

@@ -16,6 +16,8 @@ describe('presence helpers', () => {
     expect(initials('grace')).toBe('G');
     expect(initials('  Edsger  W.  Dijkstra ')).toBe('ED');
     expect(initials('')).toBe('?');
+    expect(initials('Ada Lovelace (you)')).toBe('AL');
+    expect(initials('Élodie (you)')).toBe('É');
   });
 
   it('wraps presence color indexes into the eight tokens', () => {

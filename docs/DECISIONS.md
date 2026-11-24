@@ -124,3 +124,11 @@ A shape is a plain JSON value in the `shapes` map and is replaced whole on move,
 ## D29. A server accepts connections only after joining the control bus
 
 Role changes, removals and deletions reach other server instances over Redis pub/sub. A new instance waits for its subscription to be active (`RedisControlBus.whenReady`) before listening, so it cannot accept a connection and then miss the event that should close it. The race was found by the control bus integration test.
+
+## D30. Messages are buffered until the room document is loaded
+
+A y-websocket client sends sync step 1 the moment its socket opens. The server buffers incoming messages from the upgrade until the connection's handler is attached, including while an idle room is loaded from Postgres. Previously buffering stopped after authorization, so a message that arrived during the load was lost: the first person to open an idle room never received the document. The fix is covered by an integration test that holds the load open and sends step 1 inside that window. The test fails without the fix.
+
+## D31. The web container renders its config into a tmpfs owned by nginx
+
+The web image runs `nginx-unprivileged` with a read-only root and renders `default.conf` from a template at start-up (for the Clerk CSP hosts). The tmpfs at `/etc/nginx/conf.d` is mounted with `uid=101,gid=101`. A root-owned tmpfs left nginx without a server block, so every page returned 502 through the proxy.

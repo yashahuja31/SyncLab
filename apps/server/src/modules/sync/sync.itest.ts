@@ -1,7 +1,9 @@
 import type { RoomDetail, RoomEvent } from '@synclab/shared';
 import { STARTER_TEMPLATES, WS_CLOSE } from '@synclab/shared';
+import * as encoding from 'lib0/encoding';
+import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   auth,
   closeTestContext,
@@ -22,6 +24,7 @@ import {
   waitFor,
   type SyncClient,
 } from '../../test/ws-clients.js';
+import { YjsPersistence } from './persistence.js';
 
 const BASE = {
   YJS_COMPACT_DEBOUNCE_MS: '200',
@@ -142,6 +145,36 @@ describe('document sync', () => {
       () => a.text() === b.text() && a.text().includes('owner') && a.text().includes('editor'),
     );
     expect(ctx.services.sync.room(room.id)?.doc.getText('monaco').toJSON()).toBe(a.text());
+  });
+
+  it('answers a sync request that arrives while the room is still loading', async () => {
+    let loadStarted!: () => void;
+    const started = new Promise<void>((r) => (loadStarted = r));
+    // Hold the first database load open, then hand over to the real implementation.
+    const spy = vi.spyOn(YjsPersistence.prototype, 'load').mockImplementation(async function (
+      this: YjsPersistence,
+      roomId: string,
+    ) {
+      loadStarted();
+      await new Promise((r) => setTimeout(r, 300));
+      spy.mockRestore();
+      return this.load(roomId);
+    });
+    try {
+      const raw = rawClient(port, 'ws', room.id, await issueTicket(ctx, owner, room.id));
+      await raw.opened;
+      await started;
+      const encoder = encoding.createEncoder();
+      encoding.writeVarUint(encoder, 0);
+      syncProtocol.writeSyncStep1(encoder, new Y.Doc());
+      raw.ws.send(encoding.toUint8Array(encoder));
+      const isStep2 = (m: Uint8Array | string) =>
+        typeof m !== 'string' && m[0] === 0 && m[1] === syncProtocol.messageYjsSyncStep2;
+      await waitFor(() => raw.messages.some(isStep2), 3000, 'sync step 2 reply');
+      raw.close();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('gives a late joiner the full state, including the whiteboard', async () => {

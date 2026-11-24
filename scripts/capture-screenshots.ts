@@ -11,6 +11,10 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from '@playwright/test';
+import { WebSocket } from 'ws';
+import { WebsocketProvider } from 'y-websocket';
+import * as Y from 'yjs';
+import { binarySearchSketch } from '../apps/server/src/scripts/seed-doc.js';
 
 const BASE = process.env.SCREENSHOT_BASE_URL ?? 'http://localhost:3000';
 const PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'synclab-demo-2026';
@@ -35,20 +39,65 @@ type Shot = {
 };
 
 async function apiJson<T>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const headers: Record<string, string> = {};
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.token) headers.authorization = `Bearer ${init.token}`;
   const res = await fetch(BASE + path, { ...init, headers });
   if (!res.ok) throw new Error(`${path}: ${String(res.status)} ${await res.text()}`);
   return (await res.json()) as T;
 }
 
-/** Ids and invite codes needed for the join and no-access screens. */
-async function demoFixtures(): Promise<{ roomId: string; inviteCode: string }> {
+async function apiLogin(username: string): Promise<string> {
   const { accessToken } = await apiJson<{ accessToken: string }>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ identifier: 'ada', password: PASSWORD }),
+    body: JSON.stringify({ identifier: username, password: PASSWORD }),
   });
+  return accessToken;
+}
+
+type Theme = (typeof THEMES)[number];
+type Preferences = { theme: Theme | 'system'; accent: string };
+
+/**
+ * The stored profile preference wins over local appearance at sign-in, so each pass sets the
+ * demo users' stored theme and the originals are restored afterwards.
+ */
+class DemoPreferences {
+  private readonly original = new Map<string, Preferences>();
+  constructor(private readonly tokens: Record<string, string>) {}
+
+  async apply(theme: Theme): Promise<void> {
+    for (const [user, token] of Object.entries(this.tokens)) {
+      if (!this.original.has(user)) {
+        this.original.set(user, await apiJson<Preferences>('/api/me/preferences', { token }));
+      }
+      await this.patch(token, { theme, accent: 'blue' });
+    }
+  }
+
+  async restore(): Promise<void> {
+    for (const [user, prefs] of this.original) {
+      const token = this.tokens[user];
+      if (token) await this.patch(token, { theme: prefs.theme, accent: prefs.accent });
+    }
+  }
+
+  private async patch(token: string, body: Preferences): Promise<void> {
+    await apiJson('/api/me/preferences', { method: 'PATCH', token, body: JSON.stringify(body) });
+  }
+}
+
+/** Ids and invite codes needed for the join and no-access screens. */
+async function demoFixtures(
+  accessToken: string,
+): Promise<{ roomId: string; inviteCode: string; demoRoomId: string }> {
   const rooms = await apiJson<{ id: string; name: string }[]>('/api/rooms', { token: accessToken });
+  const demo = rooms.find((r) => r.name === 'Demo: Binary search');
+  if (!demo)
+    throw new Error(
+      'Seed room "Demo: Binary search" not found. Run npm run db:seed -w @synclab/server.',
+    );
+  await ensureDemoRoom(accessToken, demo.id);
   const room = rooms.find((r) => r.name === 'Hackathon: route planner');
   if (!room)
     throw new Error(
@@ -58,11 +107,64 @@ async function demoFixtures(): Promise<{ roomId: string; inviteCode: string }> {
     token: accessToken,
   });
   if (!detail.inviteCode) throw new Error('Demo room has no invite code');
-  return { roomId: room.id, inviteCode: detail.inviteCode };
+  return { roomId: room.id, inviteCode: detail.inviteCode, demoRoomId: demo.id };
+}
+
+/**
+ * Puts the demo room back to its seeded state through the real sync protocol, as a user would:
+ * rooms seeded before the whiteboard existed get the sketch, seeded shapes that were moved or
+ * deleted are restored (other drawings are left alone), and the shared language is reset to the
+ * seeded Python if someone switched it.
+ */
+async function ensureDemoRoom(token: string, roomId: string): Promise<void> {
+  const me = await apiJson<{ id: string }>('/api/me', { token });
+  const { ticket } = await apiJson<{ ticket: string }>(`/api/rooms/${roomId}/ws-ticket`, {
+    method: 'POST',
+    token,
+  });
+  const doc = new Y.Doc();
+  const provider = new WebsocketProvider(`${BASE.replace(/^http/, 'ws')}/ws`, roomId, doc, {
+    params: { ticket },
+    WebSocketPolyfill: WebSocket as unknown as typeof globalThis.WebSocket,
+    disableBc: true,
+  });
+  provider.on('connection-close', () => {
+    provider.shouldConnect = false;
+  });
+  const start = Date.now();
+  while (!provider.synced) {
+    if (Date.now() - start > 10_000) throw new Error('could not sync the demo room');
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (doc.getMap('meta').get('language') !== 'python') {
+    doc.getMap('meta').set('language', 'python');
+    console.log('reset the demo room language to python');
+  }
+  const shapes = doc.getMap<Record<string, unknown>>('shapes');
+  const zorder = doc.getArray<string>('zorder');
+  const changed = binarySearchSketch(me.id).filter((seeded) => {
+    const current = shapes.get(seeded.id);
+    if (!current) return true;
+    const { author: _a, ...want } = seeded;
+    return Object.entries(want).some(([k, v]) => JSON.stringify(current[k]) !== JSON.stringify(v));
+  });
+  if (changed.length > 0) {
+    doc.transact(() => {
+      const ordered = new Set(zorder.toArray());
+      for (const sh of changed) {
+        shapes.set(sh.id, sh);
+        if (!ordered.has(sh.id)) zorder.push([sh.id]);
+      }
+    });
+    console.log(`restored ${String(changed.length)} seeded whiteboard shapes`);
+  }
+  await new Promise((r) => setTimeout(r, 800));
+  provider.destroy();
+  doc.destroy();
 }
 
 async function signIn(page: Page, username: string): Promise<void> {
-  await page.goto(`${BASE}/login`);
+  await page.goto(`${BASE}/login?local=1`);
   await page.getByLabel('Username or email').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -75,10 +177,15 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(150);
 }
 
-async function captureAll(browser: Browser, shots: Shot[]): Promise<string[]> {
+async function captureAll(
+  browser: Browser,
+  shots: Shot[],
+  prefs: DemoPreferences,
+): Promise<string[]> {
   const errors: string[] = [];
   for (const vp of VIEWPORTS) {
     for (const theme of THEMES) {
+      await prefs.apply(theme);
       for (const user of [undefined, 'ada', 'alan'] as const) {
         const group = shots.filter((s) => s.as === user);
         if (group.length === 0) continue;
@@ -114,7 +221,7 @@ async function captureAll(browser: Browser, shots: Shot[]): Promise<string[]> {
             path: resolve(OUT, `${shot.name}-${vp.name}-${theme}.png`),
             fullPage: shot.fullPage ?? false,
           });
-          if (shot.name === 'dashboard' && vp.name === 'desktop') {
+          if (shot.name === 'workspace' && vp.name === 'desktop') {
             await page.screenshot({ path: resolve(HERO, `app-${theme}.png`) });
           }
           console.log(`captured ${shot.name} ${vp.name}/${theme}`);
@@ -129,7 +236,9 @@ async function captureAll(browser: Browser, shots: Shot[]): Promise<string[]> {
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   mkdirSync(HERO, { recursive: true });
-  const { roomId, inviteCode } = await demoFixtures();
+  const tokens = { ada: await apiLogin('ada'), alan: await apiLogin('alan') };
+  const { roomId, inviteCode, demoRoomId } = await demoFixtures(tokens.ada);
+  const prefs = new DemoPreferences(tokens);
   const shots: Shot[] = [
     { name: 'landing', path: '/', fullPage: true },
     { name: 'login', path: '/login' },
@@ -158,10 +267,56 @@ async function main(): Promise<void> {
     { name: 'shortcuts', path: '/rooms', as: 'ada', act: (p) => p.keyboard.press('?') },
     { name: 'join', path: `/join/${inviteCode}`, as: 'alan' },
     { name: 'no-access', path: `/rooms/${roomId}`, as: 'alan', expectsHttpError: true },
+    {
+      name: 'workspace',
+      path: `/rooms/${demoRoomId}`,
+      as: 'ada',
+      act: async (p) => {
+        await p.waitForFunction(
+          () =>
+            (document.querySelector('.monaco-editor .view-lines')?.textContent ?? '').trim()
+              .length > 0,
+          undefined,
+          { timeout: 30_000 },
+        );
+        await p.waitForTimeout(1200);
+      },
+    },
+    {
+      name: 'workspace-viewer',
+      path: `/rooms/${demoRoomId}`,
+      as: 'alan',
+      act: async (p) => {
+        await p.waitForFunction(
+          () =>
+            (document.querySelector('.monaco-editor .view-lines')?.textContent ?? '').trim()
+              .length > 0,
+          undefined,
+          { timeout: 30_000 },
+        );
+        await p.waitForTimeout(1200);
+      },
+    },
+    {
+      name: 'members',
+      path: `/rooms/${demoRoomId}`,
+      as: 'ada',
+      act: async (p) => {
+        await p.waitForFunction(
+          () =>
+            (document.querySelector('.monaco-editor .view-lines')?.textContent ?? '').trim()
+              .length > 0,
+          undefined,
+          { timeout: 30_000 },
+        );
+        await p.getByRole('button', { name: 'Members' }).click();
+        await p.waitForTimeout(400);
+      },
+    },
   ];
   const browser = await chromium.launch();
   try {
-    const errors = await captureAll(browser, shots);
+    const errors = await captureAll(browser, shots, prefs).finally(() => prefs.restore());
     if (errors.length > 0) {
       console.error(`console errors:\n${errors.join('\n')}`);
       process.exit(1);
