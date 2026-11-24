@@ -219,3 +219,33 @@ export const syntax: Record<
     preproc: '#FD8F3F',
   },
 };
+
+/**
+ * Whiteboard palette. Shapes store a color name (see BOARD_COLORS in @synclab/shared); each theme
+ * maps it to a value that reads well on its canvas. Fills use the same hue at `boardFillAlpha`.
+ */
+export const boardPalette: Record<
+  ThemeName,
+  Record<'ink' | 'blue' | 'red' | 'green' | 'orange' | 'purple' | 'gray', string>
+> = {
+  light: {
+    ink: '#1D1D1F',
+    blue: '#0A6FD1',
+    red: '#C4271F',
+    green: '#1C7637',
+    orange: '#B05300',
+    purple: '#8B40CF',
+    gray: '#6E6E73',
+  },
+  dark: {
+    ink: '#F5F5F7',
+    blue: '#54ACFF',
+    red: '#FF8079',
+    green: '#4CD474',
+    orange: '#FF9F40',
+    purple: '#C291FF',
+    gray: '#A1A1A6',
+  },
+};
+
+export const boardFillAlpha: Record<ThemeName, number> = { light: 0.16, dark: 0.24 };

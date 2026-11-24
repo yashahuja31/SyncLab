@@ -3,7 +3,7 @@ import { loadConfig } from '../config.js';
 import { createDb, type Db } from '../lib/db.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { newInviteCode } from '../modules/auth/tokens.js';
-import { createSeedDocState, DEMO_CODE } from './seed-doc.js';
+import { binarySearchSketch, createSeedDocState, DEMO_CODE } from './seed-doc.js';
 
 /** Demo accounts for evaluation. Their shared password is documented in README and docs/DEMO.md. */
 const DEMO_USERS = [
@@ -20,6 +20,7 @@ type DemoRoom = {
   members: [DemoUser, Exclude<Role, 'owner'>][];
   code: string;
   language: Language;
+  sketch?: boolean;
 };
 
 const DEMO_ROOMS: DemoRoom[] = [
@@ -32,6 +33,7 @@ const DEMO_ROOMS: DemoRoom[] = [
     ],
     code: DEMO_CODE.binarySearch,
     language: 'python',
+    sketch: true,
   },
   {
     name: 'Graph algorithms lab',
@@ -107,7 +109,15 @@ async function seed(db: Db, password: string): Promise<string> {
             ...r.members.map(([u, role]) => ({ userId: id(u), role })),
           ],
         },
-        snapshot: { create: { state: createSeedDocState(r.code, r.language) } },
+        snapshot: {
+          create: {
+            state: createSeedDocState(
+              r.code,
+              r.language,
+              r.sketch ? binarySearchSketch(ownerId) : [],
+            ),
+          },
+        },
       },
     });
     createdRooms += 1;

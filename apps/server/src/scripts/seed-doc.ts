@@ -1,4 +1,4 @@
-import type { Language } from '@synclab/shared';
+import type { Language, Shape } from '@synclab/shared';
 import * as Y from 'yjs';
 import { DOC_KEYS } from '../modules/sync/doc-state.js';
 
@@ -94,12 +94,113 @@ for stop, minutes in sorted(shortest("Depot").items(), key=lambda kv: kv[1]):
 `,
 } as const;
 
+/**
+ * Whiteboard sketch for the binary search room: the sorted array as boxes with indices, and the
+ * lo / mid / hi pointers for the first step of `binary_search(data, 7)`.
+ */
+export function binarySearchSketch(author: string): Shape[] {
+  const values = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+  const cell = 56;
+  const shapes: Shape[] = [
+    {
+      id: 'shp_seedtitle',
+      type: 'text',
+      x: 0,
+      y: -84,
+      text: 'search(7): first step',
+      fontSize: 20,
+      stroke: 'ink',
+      strokeWidth: 1,
+      author,
+    },
+  ];
+  values.forEach((v, i) => {
+    const highlight = i === 4;
+    shapes.push({
+      id: `shp_seedcell${String(i)}`,
+      type: 'rect',
+      x: i * cell,
+      y: 0,
+      w: cell,
+      h: cell,
+      fill: highlight ? 'blue' : 'none',
+      stroke: highlight ? 'blue' : 'ink',
+      strokeWidth: 2,
+      author,
+    });
+    shapes.push({
+      id: `shp_seedval${String(i)}`,
+      type: 'text',
+      x: i * cell + (v < 10 ? 22 : 16),
+      y: 17,
+      text: String(v),
+      fontSize: 18,
+      stroke: 'ink',
+      strokeWidth: 1,
+      author,
+    });
+    shapes.push({
+      id: `shp_seedidx${String(i)}`,
+      type: 'text',
+      x: i * cell + 24,
+      y: -24,
+      text: String(i),
+      fontSize: 12,
+      stroke: 'gray',
+      strokeWidth: 1,
+      author,
+    });
+  });
+  const pointer = (
+    id: string,
+    i: number,
+    label: string,
+    color: 'green' | 'blue' | 'orange',
+  ): Shape[] => [
+    {
+      id: `shp_seedarr${id}`,
+      type: 'line',
+      x1: i * cell + 28,
+      y1: 120,
+      x2: i * cell + 28,
+      y2: 66,
+      arrow: true,
+      stroke: color,
+      strokeWidth: 2,
+      author,
+    },
+    {
+      id: `shp_seedlbl${id}`,
+      type: 'text',
+      x: i * cell + 14,
+      y: 126,
+      text: label,
+      fontSize: 16,
+      stroke: color,
+      strokeWidth: 1,
+      author,
+    },
+  ];
+  shapes.push(
+    ...pointer('lo', 0, 'lo', 'green'),
+    ...pointer('mid', 4, 'mid', 'blue'),
+    ...pointer('hi', 9, 'hi', 'orange'),
+  );
+  return shapes;
+}
+
 /** Encoded document state holding `code` and the shared language. */
-export function createSeedDocState(code: string, language: Language): Uint8Array<ArrayBuffer> {
+export function createSeedDocState(
+  code: string,
+  language: Language,
+  shapes: Shape[] = [],
+): Uint8Array<ArrayBuffer> {
   const doc = new Y.Doc();
   doc.transact(() => {
     doc.getText(DOC_KEYS.code).insert(0, code);
     doc.getMap(DOC_KEYS.meta).set('language', language);
+    for (const s of shapes) doc.getMap(DOC_KEYS.shapes).set(s.id, s);
+    doc.getArray<string>(DOC_KEYS.zorder).push(shapes.map((s) => s.id));
   });
   const state = new Uint8Array(Y.encodeStateAsUpdate(doc));
   doc.destroy();

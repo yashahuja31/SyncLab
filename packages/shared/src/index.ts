@@ -7,3 +7,4 @@ export * from './schemas/common.js';
 export * from './schemas/room.js';
 export * from './schemas/user.js';
 export * from './templates.js';
+export * from './shapes.js';
