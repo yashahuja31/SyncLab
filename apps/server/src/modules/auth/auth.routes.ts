@@ -125,7 +125,9 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
   app.post(
     '/refresh',
     {
-      config: authRateLimit,
+      // Refresh runs on every page load; it is cookie + CSRF protected, not a password guess, so it
+      // gets a looser limit than sign-in.
+      config: { rateLimit: { max: config.limits.refreshRatePerMin, timeWindow: '1 minute' } },
       schema: {
         tags: ['auth'],
         summary: 'Rotate the refresh token (cookie + CSRF header) and return a new access token',

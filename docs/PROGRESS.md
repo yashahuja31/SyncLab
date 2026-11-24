@@ -10,8 +10,8 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 | 1     | Accounts and rooms    | done    |
 | 2     | Sync server           | done    |
 | 3     | Design foundations    | done    |
-| 4     | App shell and screens | next    |
-| 5     | Editor workspace      | pending |
+| 4     | App shell and screens | done    |
+| 5     | Editor workspace      | next    |
 | 6     | Whiteboard            | pending |
 | 7     | Execution engine      | pending |
 | 8     | Hardening             | pending |
@@ -80,10 +80,33 @@ Delivered:
 
 Last verified (review on 2026-11-24): typecheck, lint and format clean; `npm test` 104 tests pass (10 files); coverage 85.8 % lines on server + shared; the web production build succeeds.
 
+## Phase 3 follow-up
+
+`/phase-check` added 9 web test files and found two bugs, both fixed in `622e5f3`: `Field` set `aria-describedby` to a hint that was not rendered when an error replaced it, and a loading `Button` still fired from the keyboard.
+
+## Phase 4: App shell and screens (done)
+
+- API layer: `api()` client with a typed `ApiError`; the access token is kept in memory and renewed 60 s before expiry; a single shared refresh request; session bootstrap from the refresh cookie; sign-out with a reason. TanStack Query hooks cover rooms, members, invites, preferences and profile.
+- Routing (React Router 8, lazy routes): `/` landing, `/login`, `/register`, `/rooms`, `/rooms/:id` (stand-in until Phase 5), `/join/:code`, `/settings`, `/dev/components`, plus a 404 and a route error boundary. Guards redirect to sign-in with `next`, and `safeNext` blocks open redirects.
+- Screens:
+  - landing (headline, real dashboard screenshot swapping with the theme, How it works, Safe by design);
+  - split sign-in and sign-up with inline zod validation, server field errors and autofill attributes;
+  - dashboard: sidebar with recent rooms, room cards (role, members, last activity), search, card menu (copy invite, rename, delete, leave), skeleton, empty, no-results and error states;
+  - create and join dialogs, and an invite join page;
+  - settings: appearance, editor preferences, profile with cursor color, password, account deletion with an owned-room choice, shortcuts;
+  - command palette (Ctrl/⌘K), shortcut sheet (?), Ctrl/⌘, for settings;
+  - offline banner;
+  - system pages: not found, error, no access, room deleted, removed, invalid invite, session ended.
+- Appearance is synced to the server profile (the server value wins on sign-in).
+- Seed: four demo rooms with runnable sample programs in all three languages (idempotent).
+- Server: session refresh has its own rate limit (D22), with an integration test.
+- `npm run screenshots` (`scripts/capture-screenshots.ts`): 12 screens × 2 sizes × 2 themes, failing on console errors. It also writes the landing hero images. The design review ran two rounds and found 8 issues, all fixed (`docs/screenshots/REVIEW.md`).
+
 ## Resuming
 
 1. `npm install`
 2. `cp .env.example .env`
 3. `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`
 4. `npm run db:migrate -w @synclab/server` (from Phase 1)
-5. `npm run dev`
+5. `npm run db:seed -w @synclab/server` (demo users ada, grace, alan; password `synclab-demo-2026`)
+6. `npm run dev`, then open http://localhost:3000

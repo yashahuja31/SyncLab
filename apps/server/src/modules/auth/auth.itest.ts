@@ -250,6 +250,25 @@ describe('refresh rotation', () => {
 });
 
 describe('rate limiting', () => {
+  it('gives session refresh its own, looser limit than sign-in', async () => {
+    const limited = await createTestContext({ AUTH_RATE_PER_MIN: '2', REFRESH_RATE_PER_MIN: '20' });
+    try {
+      const user = await registerUser(limited, 'reloader');
+      let cookies = user.cookies;
+      for (let i = 0; i < 5; i++) {
+        const res = await limited.app.inject({
+          method: 'POST',
+          url: '/api/auth/refresh',
+          headers: csrfHeaders(cookies),
+        });
+        expect(res.statusCode, `refresh #${String(i + 1)}`).toBe(200);
+        cookies = { ...cookies, ...cookiesFrom(res.headers['set-cookie']) };
+      }
+    } finally {
+      await closeTestContext(limited);
+    }
+  });
+
   it('limits auth endpoints per client', async () => {
     const limited = await createTestContext({ AUTH_RATE_PER_MIN: '3' });
     try {

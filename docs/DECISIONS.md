@@ -85,3 +85,15 @@ Rejecting a Yjs update after it has been applied is not possible without divergi
 ## D21. Reconnects need a fresh ticket
 
 Tickets are single use, but `y-websocket`'s built-in reconnect reuses the same URL. The web client (Phase 5) handles reconnects itself: on close it fetches a new ticket, updates `provider.params`, and calls `provider.connect()` with exponential backoff. The provider's `url` getter re-reads `params` on every connection attempt. The BroadcastChannel path is disabled (`disableBc`) so every write goes through the server, where roles are enforced.
+
+## D22. Session refresh has its own rate limit
+
+Refresh runs on every page load (the access token lives only in memory). With the 10/min sign-in limit, reloading a few times in a minute signed people out. Refresh is cookie and CSRF protected, not a credential guess, so it uses `REFRESH_RATE_PER_MIN` (default 60). Sign-in and sign-up keep `AUTH_RATE_PER_MIN` (default 10).
+
+## D23. Access token in memory, renewed before expiry
+
+The SPA keeps the access token in memory only (never `localStorage`). On load it restores the session through the refresh cookie, and only when the readable CSRF cookie shows a session exists, so anonymous visitors make no failing requests. It renews the token 60 s before expiry, and concurrent renewals share one request. A failed renewal signs the user out with a "session ended" message on the sign-in page.
+
+## D24. Room route ships before the workspace
+
+`/rooms/:id` exists from Phase 4 so the dashboard, palette and invite flow have a real destination, and so the no-access (403) and room-deleted (404) states are designed and tested early. Phase 5 replaces its body with the collaborative workspace.

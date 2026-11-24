@@ -1,8 +1,9 @@
+import type { Language, Role } from '@synclab/shared';
 import { loadConfig } from '../config.js';
 import { createDb, type Db } from '../lib/db.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { newInviteCode } from '../modules/auth/tokens.js';
-import { createSeedDocState } from './seed-doc.js';
+import { createSeedDocState, DEMO_CODE } from './seed-doc.js';
 
 /** Demo accounts for evaluation. Their shared password is documented in README and docs/DEMO.md. */
 const DEMO_USERS = [
@@ -11,42 +12,109 @@ const DEMO_USERS = [
   { username: 'alan', displayName: 'Alan Turing', avatarColor: 5 },
 ] as const;
 
-const DEMO_ROOM_NAME = 'Demo: Binary search';
+type DemoUser = (typeof DEMO_USERS)[number]['username'];
 
+type DemoRoom = {
+  name: string;
+  owner: DemoUser;
+  members: [DemoUser, Exclude<Role, 'owner'>][];
+  code: string;
+  language: Language;
+};
+
+const DEMO_ROOMS: DemoRoom[] = [
+  {
+    name: 'Demo: Binary search',
+    owner: 'ada',
+    members: [
+      ['grace', 'editor'],
+      ['alan', 'viewer'],
+    ],
+    code: DEMO_CODE.binarySearch,
+    language: 'python',
+  },
+  {
+    name: 'Graph algorithms lab',
+    owner: 'grace',
+    members: [
+      ['ada', 'editor'],
+      ['alan', 'editor'],
+    ],
+    code: DEMO_CODE.bfs,
+    language: 'cpp',
+  },
+  {
+    name: 'Interview practice',
+    owner: 'alan',
+    members: [['ada', 'viewer']],
+    code: DEMO_CODE.twoSum,
+    language: 'javascript',
+  },
+  {
+    name: 'Hackathon: route planner',
+    owner: 'ada',
+    members: [['grace', 'editor']],
+    code: DEMO_CODE.routes,
+    language: 'python',
+  },
+];
+
+/** Idempotent: creates whichever demo users and rooms are missing, never duplicates. */
 async function seed(db: Db, password: string): Promise<string> {
-  if (await db.user.findUnique({ where: { username: 'ada' } })) return 'demo data already present';
-  const passwordHash = await hashPassword(password);
-  const users = [];
+  const ids = new Map<DemoUser, string>();
+  let createdUsers = 0;
+  let passwordHash: string | undefined;
   for (const u of DEMO_USERS) {
-    users.push(
-      await db.user.create({
-        data: {
-          ...u,
-          email: `${u.username}@demo.synclab.local`,
-          passwordHash,
-          preferences: { create: {} },
-        },
-      }),
-    );
-  }
-  const [ada, grace, alan] = users;
-  if (!ada || !grace || !alan) throw new Error('demo users missing');
-  await db.room.create({
-    data: {
-      name: DEMO_ROOM_NAME,
-      ownerId: ada.id,
-      inviteCode: newInviteCode(),
-      members: {
-        create: [
-          { userId: ada.id, role: 'owner' },
-          { userId: grace.id, role: 'editor' },
-          { userId: alan.id, role: 'viewer' },
-        ],
+    const existing = await db.user.findUnique({
+      where: { username: u.username },
+      select: { id: true },
+    });
+    if (existing) {
+      ids.set(u.username, existing.id);
+      continue;
+    }
+    passwordHash ??= await hashPassword(password);
+    const created = await db.user.create({
+      data: {
+        ...u,
+        email: `${u.username}@demo.synclab.local`,
+        passwordHash,
+        preferences: { create: {} },
       },
-      snapshot: { create: { state: createSeedDocState() } },
-    },
-  });
-  return `created ${String(users.length)} demo users and "${DEMO_ROOM_NAME}"`;
+    });
+    ids.set(u.username, created.id);
+    createdUsers += 1;
+  }
+  const id = (u: DemoUser): string => {
+    const value = ids.get(u);
+    if (!value) throw new Error(`demo user ${u} missing`);
+    return value;
+  };
+
+  let createdRooms = 0;
+  for (const r of DEMO_ROOMS) {
+    const ownerId = id(r.owner);
+    if (await db.room.findFirst({ where: { name: r.name, ownerId }, select: { id: true } }))
+      continue;
+    await db.room.create({
+      data: {
+        name: r.name,
+        ownerId,
+        inviteCode: newInviteCode(),
+        members: {
+          create: [
+            { userId: ownerId, role: 'owner' },
+            ...r.members.map(([u, role]) => ({ userId: id(u), role })),
+          ],
+        },
+        snapshot: { create: { state: createSeedDocState(r.code, r.language) } },
+      },
+    });
+    createdRooms += 1;
+  }
+  return createdUsers + createdRooms === 0
+    ? 'demo data already present'
+    : `created ${String(createdUsers)} demo users and ${String(createdRooms)} demo rooms`;
 }
 
 async function main(): Promise<void> {

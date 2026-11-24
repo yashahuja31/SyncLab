@@ -21,3 +21,26 @@ Checked and kept: hairlines rather than boxes, a single accent fill per group, r
 ### Round 2
 
 All seven fixes confirmed in the recaptured images. The capture reported no console errors.
+
+## Phase 4: app shell and screens (2026-11-24)
+
+Captured with `npm run screenshots` (signed in as the seeded demo users): landing, sign-in, sign-up, 404, dashboard, command palette, new room dialog, settings, settings/account, shortcut sheet, invite join, no access. Each at desktop and phone sizes, light and dark (48 images). No console errors.
+
+### Round 1
+
+| #   | Finding                                                                                                                                                      | Fix                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| 1   | Dashboard and Settings content was centred in the area beside the sidebar, leaving a wide dead gutter and making the page feel detached from its navigation. | Content is left-aligned next to the sidebar, with a max width (the macOS split-view pattern). |
+| 2   | In dark mode the sidebar used `surface-2` (#2C2C2E), a heavy grey slab next to the near-black canvas.                                                        | The sidebar uses `surface-2` in light and `surface` in dark.                                  |
+| 3   | The door icon on "Join" read as a column at 16 px.                                                                                                           | Changed to the link icon (you join with a link).                                              |
+| 4   | The room letter tile in the command palette disappeared on the highlighted row (grey on accent).                                                             | The tile switches to a translucent white tile with white text on the active row.              |
+| 5   | On phones the dashboard toolbar squeezed the search field between two buttons.                                                                               | Search takes its own full-width row on phones.                                                |
+| 6   | The join page said "Ada Lovelace invited you", but the app cannot know who shared the link.                                                                  | It now reads "Owned by Ada Lovelace · 2 members".                                             |
+| 7   | The copy-invite toast said people "join as editors", which depends on `DEFAULT_JOIN_ROLE`.                                                                   | Neutral copy: "Anyone signed in who opens it can join this room."                             |
+| 8   | The sign-in side panel wrapped every line after a few words.                                                                                                 | Widened to `max-w-md`.                                                                        |
+
+### Round 2
+
+All eight fixes confirmed in the recaptured images.
+
+Known and accepted for now: the landing hero shows the dashboard because the collaborative workspace does not exist until Phases 5–7. It will be recaptured from the workspace then. Two rooms named "Test room" and "Test" in the development database came from manual API testing and appear in these captures; final report figures will be captured from a clean seeded database (Phase 9).

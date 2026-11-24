@@ -39,6 +39,7 @@ const EnvSchema = z.object({
   LOGIN_MAX_FAILURES: int(5),
   LOGIN_LOCKOUT_SEC: int(900),
   AUTH_RATE_PER_MIN: int(10),
+  REFRESH_RATE_PER_MIN: int(60),
   REST_RATE_PER_MIN: int(300),
   DEFAULT_JOIN_ROLE: z.enum(['editor', 'viewer']).default('editor'),
   EXECUTION_RETENTION_SEC: int(3600),
@@ -61,6 +62,7 @@ export type Limits = {
   loginMaxFailures: number;
   loginLockoutSec: number;
   authRatePerMin: number;
+  refreshRatePerMin: number;
   restRatePerMin: number;
 };
 
@@ -126,6 +128,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       loginMaxFailures: e.LOGIN_MAX_FAILURES,
       loginLockoutSec: e.LOGIN_LOCKOUT_SEC,
       authRatePerMin: e.AUTH_RATE_PER_MIN,
+      refreshRatePerMin: e.REFRESH_RATE_PER_MIN,
       restRatePerMin: e.REST_RATE_PER_MIN,
     },
     defaultJoinRole: e.DEFAULT_JOIN_ROLE,
