@@ -13,7 +13,7 @@ describe('loadConfig', () => {
     expect(c.port).toBe(4000);
     expect(c.accessTokenTtlSec).toBe(900);
     expect(c.limits.maxSourceBytes).toBe(64 * 1024);
-    expect(c.corsOrigins).toEqual(['http://localhost:5173']);
+    expect(c.corsOrigins).toEqual(['http://localhost:3000']);
   });
 
   it('parses comma separated origins and booleans', () => {

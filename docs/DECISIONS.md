@@ -34,9 +34,9 @@ Each package has `tsconfig.json` (typecheck and lint, tests included, `customCon
 
 Caddy gives automatic TLS (its local CA for `localhost`, or Let's Encrypt for a real domain) and proxies WebSocket upgrades with no extra configuration. The SPA is served by `nginx-unprivileged`, which sets the CSP and caching headers.
 
-## D9. Default host ports 8088 (HTTP) and 8443 (HTTPS)
+## D9. Default host ports: 8088 (Docker stack) and 3000 (dev server)
 
-Ports 80/443 need privileges on some hosts, and 8080 is commonly taken by other development servers. `HTTP_PORT`/`HTTPS_PORT` override them. Postgres and Redis are not published by default. `docker-compose.dev.yml` publishes them on 55432/56379 for local development.
+Ports 80/443 need privileges on some hosts, and 8080 and 5173 were already in use on the development machine. The Docker stack is served on `HTTP_PORT` (default 8088) and the Vite dev server on 3000. Postgres and Redis are not published by default. `docker-compose.dev.yml` publishes them on 55432/56379 for local development.
 
 ## D10. Migrations and seed in a one-shot `migrate` service
 
@@ -61,3 +61,7 @@ Integration tests run against `<DATABASE_URL db>_test` and Redis logical databas
 ## D15. Account lockout is per account and temporary
 
 After `LOGIN_MAX_FAILURES` failures the account is locked for `LOGIN_LOCKOUT_SEC` (default 15 min). This is combined with a per-IP rate limit on the auth endpoints. The residual risk (an attacker can temporarily lock a known account) is accepted and noted in SECURITY.md.
+
+## D16. Plain HTTP locally, HTTPS for public deployments
+
+Caddy's local CA made browsers show a "connection not private" warning on https://localhost. The default `infra/caddy/Caddyfile` therefore serves plain HTTP on http://localhost:8088. Setting `CADDY_FILE=./infra/caddy/Caddyfile.tls` with `SITE_ADDRESS` and `CADDY_TLS` enables automatic HTTPS (Let's Encrypt) for a real domain, with HSTS. Refresh cookies stay `Secure`: Chrome, Edge and Firefox treat http://localhost as a secure context, and any non-localhost deployment must use the TLS configuration.

@@ -11,7 +11,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open https://localhost:8443. The certificate comes from Caddy's local CA. Accept it once in your browser, or trust the root certificate as described in `docs/DEPLOYMENT.md`.
+Open http://localhost:8088. For HTTPS on a public domain, see `docs/DEPLOYMENT.md`.
 
 ## Development
 

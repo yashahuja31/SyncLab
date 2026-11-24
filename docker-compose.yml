@@ -1,8 +1,8 @@
 ﻿name: synclab
 
 # One-command deployment: `cp .env.example .env && docker compose up --build`
-# The app is then served at https://localhost:8443 (Caddy local CA) with http://localhost:8088
-# redirecting there. See docs/DEPLOYMENT.md for production settings.
+# The app is then served at http://localhost:8088. For HTTPS on a public domain set
+# CADDY_FILE=./infra/caddy/Caddyfile.tls. See docs/DEPLOYMENT.md for production settings.
 
 x-app-env: &app-env
   DATABASE_URL: postgresql://${POSTGRES_USER:-synclab}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-synclab}
@@ -14,12 +14,12 @@ services:
     restart: unless-stopped
     ports:
       - '${HTTP_PORT:-8088}:80'
-      - '${HTTPS_PORT:-8443}:8443'
+      - '${HTTPS_PORT:-8443}:443'
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-localhost:8443}
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}
     volumes:
-      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDY_FILE:-./infra/caddy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

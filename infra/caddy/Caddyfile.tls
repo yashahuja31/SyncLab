@@ -1,0 +1,34 @@
+# Public deployment with HTTPS. Enable with CADDY_FILE=./infra/caddy/Caddyfile.tls and set
+# SITE_ADDRESS to your domain (e.g. synclab.example.edu) and CADDY_TLS to an email address for
+# Let's Encrypt, or to "internal" to use Caddy's local CA (browsers will warn until it is trusted).
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	tls {$CADDY_TLS}
+	encode zstd gzip
+
+	request_body {
+		max_size 1MB
+	}
+
+	@backend path /api/* /ws/* /events/* /health /ready /docs /docs/*
+	handle @backend {
+		reverse_proxy server:4000
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

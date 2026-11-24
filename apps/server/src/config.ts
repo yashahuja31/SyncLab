@@ -24,7 +24,7 @@ const EnvSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: int(14),
   WS_TICKET_TTL_SEC: int(30),
   COOKIE_SECURE: bool.default(false),
-  CORS_ORIGINS: csv.default(['http://localhost:5173']),
+  CORS_ORIGINS: csv.default(['http://localhost:3000']),
   TRUST_PROXY: bool.default(false),
   BODY_LIMIT_BYTES: int(256 * 1024),
   MAX_MEMBERS_PER_ROOM: int(DEFAULT_LIMITS.maxMembersPerRoom),

@@ -34,16 +34,16 @@ flowchart LR
   RD --> SYNC
 ```
 
-| Component      | Technology                                 | Responsibility                                                                                                                                               |
-| -------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `proxy`        | Caddy 2                                    | TLS termination, HTTP to HTTPS redirect, WebSocket upgrade, routing `/api`, `/ws`, `/events`, `/health`, `/ready` to the server and everything else to `web` |
-| `web`          | Vite + React, served by unprivileged nginx | Static SPA with strict CSP; all fonts and Monaco workers self-hosted                                                                                         |
-| `server`       | Node.js 24, Fastify 5, Prisma 7, `ws`, Yjs | REST API, authentication, authorization, Yjs sync, room events, execution enqueueing                                                                         |
-| `migrate`      | Same image as `server`                     | One-shot: `prisma migrate deploy` then the idempotent seed                                                                                                   |
-| `worker`       | Node.js 24, BullMQ, dockerode              | Consumes the `execution` queue and runs each job in fresh sandbox containers                                                                                 |
-| `docker-proxy` | tecnativa/docker-socket-proxy              | The only holder of the Docker socket; exposes a minimal API subset on an internal network                                                                    |
-| `postgres`     | PostgreSQL 17                              | Durable state                                                                                                                                                |
-| `redis`        | Redis 8 (AOF on)                           | Queue, job results, rate limits, single-use WebSocket tickets, pub/sub fan-out                                                                               |
+| Component      | Technology                                 | Responsibility                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proxy`        | Caddy 2                                    | Entry point (plain HTTP locally, automatic HTTPS with `Caddyfile.tls` for a public domain), WebSocket upgrade, routing `/api`, `/ws`, `/events`, `/health`, `/ready` to the server and everything else to `web` |
+| `web`          | Vite + React, served by unprivileged nginx | Static SPA with strict CSP; all fonts and Monaco workers self-hosted                                                                                                                                            |
+| `server`       | Node.js 24, Fastify 5, Prisma 7, `ws`, Yjs | REST API, authentication, authorization, Yjs sync, room events, execution enqueueing                                                                                                                            |
+| `migrate`      | Same image as `server`                     | One-shot: `prisma migrate deploy` then the idempotent seed                                                                                                                                                      |
+| `worker`       | Node.js 24, BullMQ, dockerode              | Consumes the `execution` queue and runs each job in fresh sandbox containers                                                                                                                                    |
+| `docker-proxy` | tecnativa/docker-socket-proxy              | The only holder of the Docker socket; exposes a minimal API subset on an internal network                                                                                                                       |
+| `postgres`     | PostgreSQL 17                              | Durable state                                                                                                                                                                                                   |
+| `redis`        | Redis 8 (AOF on)                           | Queue, job results, rate limits, single-use WebSocket tickets, pub/sub fan-out                                                                                                                                  |
 
 Networks: `edge` (proxy, web, server), `backend` (server, migrate, worker, postgres, redis) and `docker` (worker, docker-proxy; marked `internal`, so it has no route to the internet). Postgres and Redis are never published on the host in the default compose file. `docker-compose.dev.yml` publishes them on localhost for development.
 

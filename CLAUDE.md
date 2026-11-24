@@ -8,13 +8,17 @@
 | ------------------------ | ------------------------------------------------------------------------------------- |
 | Install                  | `npm install`                                                                         |
 | Dev DB + Redis           | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis` |
-| Dev servers              | `npm run dev` (server :4000, web :5173, worker)                                       |
+| Dev servers              | `npm run dev` (server :4000, web :3000, worker)                                       |
 | Typecheck                | `npm run typecheck`                                                                   |
 | Lint                     | `npm run lint`                                                                        |
 | Unit + integration tests | `npm test`                                                                            |
 | E2E                      | `npm run test:e2e`                                                                    |
 | Prisma                   | `npm run db:migrate -w @synclab/server`, `npm run db:seed -w @synclab/server`         |
-| Full stack               | `cp .env.example .env && docker compose up --build` then open https://localhost:8443  |
+| Full stack               | `cp .env.example .env && docker compose up --build` then open http://localhost:8088   |
+
+> Recreating services with plain `docker compose up` drops the dev port mappings. Pass both
+> `-f docker-compose.yml -f docker-compose.dev.yml` when you also want tests or `npm run dev` to reach
+> Postgres and Redis.
 
 ## Rules
 

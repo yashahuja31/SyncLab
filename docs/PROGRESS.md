@@ -30,7 +30,7 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 Verified:
 
 - `npm run typecheck`, `npm run lint`, `npm test` (8 tests) pass.
-- `docker compose up -d --build` from `.env.example`: `GET https://localhost:8443/health` returns `{"status":"ok"}`, `/ready` returns `{"status":"ok","checks":{"redis":"ok","postgres":"ok"}}`, `http://localhost:8088/` returns 308 to HTTPS, and the SPA is served with the CSP header.
+- `docker compose up -d --build` from `.env.example`: `/health` and `/ready` OK through Caddy and the SPA served with the CSP header (originally over HTTPS on 8443; switched to plain HTTP on http://localhost:8088 per D16 and re-verified, including a demo login).
 
 ## Phase 1: Accounts and rooms (done)
 
