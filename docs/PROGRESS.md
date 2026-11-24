@@ -12,8 +12,8 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 | 3     | Design foundations    | done                         |
 | 4     | App shell and screens | done                         |
 | 5     | Editor workspace      | done (visual review pending) |
-| 6     | Whiteboard            | next                         |
-| 7     | Execution engine      | pending                      |
+| 6     | Whiteboard            | done (visual review pending) |
+| 7     | Execution engine      | next                         |
 | 8     | Hardening             | pending                      |
 | 9     | Verification          | pending                      |
 | 10    | Release               | pending                      |
@@ -128,6 +128,34 @@ Last verified (review on 2026-11-24): typecheck, lint and format clean; `npm tes
 - Tests: 14 new (room connection lifecycle with fake sockets, cursor CSS, shared language).
 
 Not yet done for Phase 5: the screenshot design review. The API dev server was stopped by Claude Code for low system memory, and it is not restarted without the user's go-ahead. The review runs together with Phase 6.
+
+## Phase 6: Whiteboard (done; visual review pending)
+
+- Shared shape schema (`packages/shared/src/shapes.ts`): rect, ellipse, line/arrow, text and path; palette colors; validated on read; unknown types ignored (D27, D28).
+- Canvas whiteboard:
+  - tools: select (click, shift-click, marquee), move, resize handles, pan (hand, space or middle button), rectangle, ellipse, line, arrow, text (inline editor, double-click to edit), pen;
+  - styling: color, outline or fill, stroke width;
+  - editing: duplicate, delete, bring to front, send to back, per-user undo/redo (`Y.UndoManager` with a local origin), arrow-key nudge, select all;
+  - view: zoom anchored at the pointer (Ctrl/⌘ + wheel or the zoom controls), fit drawing, remote pointers with names, device-pixel-ratio rendering;
+  - output: PNG export (2×) and SVG export.
+- Viewers can pan, zoom, select and export; editing tools are hidden and the server drops their writes.
+- Custom tool icons on the Lucide grid. A theme-aware board palette in the tokens.
+- Seed: the demo binary-search room includes a sketch of the first search step.
+- Tests: 13 whiteboard tests (geometry, hit testing, undo isolation, invalid shapes ignored, SVG escaping, theme palette), 3 shape-schema tests, 1 seed-sketch test.
+
+## Review after phase 6 (2026-11-24)
+
+Validation: typecheck, lint and format are clean in every workspace; production builds of shared, server, worker and web succeed; the full test suite passes (counted in the commit message). Fixes from the code review:
+
+- Whiteboard: committing a text edit by clicking the canvas could also commit it from the textarea's blur, duplicating the text. Each edit now finishes exactly once, and Escape can no longer be turned into a commit by the blur.
+- Whiteboard: pen strokes stop growing at the schema's point limit (longer strokes would have been rejected on read and vanished); text input respects the 2,000-character limit; editing existing text keeps its own color.
+- Server: `RedisControlBus.whenReady`, and the server listens only after it is subscribed (D29). This race was found by the new control bus integration test (3 tests).
+
+Still to do before phases 5 and 6 count as fully verified:
+
+- Screenshot design review of the workspace and whiteboard. This needs the API dev server, which Claude Code stopped for low system memory.
+- `/phase-check` for phases 5 and 6. The Postman run needs the Docker server image rebuilt for the `clerk_identity` migration.
+- E2E (Playwright, two browsers) for co-editing and drawing: Phase 9.
 
 ## Resuming
 

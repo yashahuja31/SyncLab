@@ -13,6 +13,16 @@ docker compose up --build
 
 Open http://localhost:8088. For HTTPS on a public domain, see `docs/DEPLOYMENT.md`.
 
+## What works today
+
+- Accounts: built-in sign-in, or Clerk when its keys are set in `.env` (optional, see `.env.example`).
+- Rooms with owner, editor and viewer roles, invite links, and live role changes.
+- A shared code editor (Monaco + Yjs) with live cursors, a shared language picker, and offline edits that sync on reconnect.
+- A shared whiteboard: shapes, text, pen, undo/redo, zoom, PNG/SVG export.
+- Coming next: running code in sandboxed containers (Phase 7).
+
+Demo accounts (seeded): `ada`, `grace` and `alan`, password `synclab-demo-2026`.
+
 ## Development
 
 ```sh

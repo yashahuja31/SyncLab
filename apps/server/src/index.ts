@@ -57,6 +57,8 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
+  // Do not accept connections until this instance receives control events (role changes, removals).
+  await bus.whenReady();
   await app.listen({ host: config.host, port: config.port });
 }
 

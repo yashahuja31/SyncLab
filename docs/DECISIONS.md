@@ -112,3 +112,15 @@ The project owner asked for Clerk sign-in. The specification also requires SyncL
 ## D26. Brand: braces and carets
 
 The project owner supplied the final brand (`logos/D-braces-carets`): curly braces around two text carets, blue and orange, for two collaborators in one block of code. `Logo.tsx` reproduces the supplied paths (mark and outlined wordmark). The brace and caret colors are brand tokens (`brand-ink`, `brand-caret-a/b`), so the mark follows light and dark themes. The supplied `app-icon.svg` is the favicon source for `npm run icons`.
+
+## D27. Whiteboard colors are palette names
+
+Shapes store `ink`, `blue`, `red` and similar names instead of hex values. Each client maps them to the current theme (`boardPalette` in the tokens), so a drawing made in light mode stays legible in dark mode, and exports use the exporting user's theme.
+
+## D28. Whole-shape replacement for whiteboard edits
+
+A shape is a plain JSON value in the `shapes` map and is replaced whole on move, resize or restyle. If two people edit the same shape at once, the last write wins for that shape. Changes to different shapes never conflict. This keeps validation simple (one schema per value) and costs little, since simultaneous edits of the same shape are rare and visible to both people. Paint order lives in `zorder`, a Y.Array of ids, so reordering never touches shape data.
+
+## D29. A server accepts connections only after joining the control bus
+
+Role changes, removals and deletions reach other server instances over Redis pub/sub. A new instance waits for its subscription to be active (`RedisControlBus.whenReady`) before listening, so it cannot accept a connection and then miss the event that should close it. The race was found by the control bus integration test.

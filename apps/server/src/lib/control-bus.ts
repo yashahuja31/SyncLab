@@ -66,6 +66,11 @@ export class RedisControlBus implements ControlBus {
     });
   }
 
+  /** Resolves once this instance's Redis subscription is active (events published earlier are missed). */
+  async whenReady(): Promise<void> {
+    await this.ready;
+  }
+
   async publish(event: ControlEvent): Promise<void> {
     await this.ready;
     await this.publisher.publish(CONTROL_CHANNEL, JSON.stringify(event));
