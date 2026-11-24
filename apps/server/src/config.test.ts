@@ -26,6 +26,18 @@ describe('loadConfig', () => {
     expect(c.cookieSecure).toBe(true);
   });
 
+  it('gives session refresh its own rate limit, separate from sign-in (D22)', () => {
+    const c = loadConfig(base);
+    expect(c.limits.refreshRatePerMin).toBe(60);
+    expect(c.limits.authRatePerMin).toBe(10);
+    const custom = loadConfig({ ...base, REFRESH_RATE_PER_MIN: '240', AUTH_RATE_PER_MIN: '5' });
+    expect(custom.limits.refreshRatePerMin).toBe(240);
+    expect(custom.limits.authRatePerMin).toBe(5);
+    expect(() => loadConfig({ ...base, REFRESH_RATE_PER_MIN: '0' })).toThrow(
+      /REFRESH_RATE_PER_MIN/,
+    );
+  });
+
   it('lists every invalid variable', () => {
     expect(() => loadConfig({ JWT_SECRET: 'short' })).toThrow(/DATABASE_URL[\s\S]*JWT_SECRET/);
   });
