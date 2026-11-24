@@ -7,3 +7,4 @@ playwright-report
 test-results
 bench/results.json
 docs/openapi.json
+apps/web/src/styles/tokens.css

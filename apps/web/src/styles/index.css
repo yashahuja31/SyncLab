@@ -1,8 +1,167 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import './tokens.css';
 
-.app-boot {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  body {
+    min-height: 100dvh;
+    margin: 0;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent-text);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fill-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--fill-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+}
+
+@layer components {
+  /* Translucent chrome: toolbars, sidebar, floating whiteboard toolbar. */
+  .glass {
+    background: var(--surface);
+    border: 1px solid var(--separator);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
+    }
+  }
+
+  .dot-grid {
+    background-color: var(--canvas);
+    background-image: radial-gradient(var(--fill-strong) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
+
+/* Presentation animations for Radix primitives (transform and opacity only). */
+@keyframes synclab-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--pop-y, -4px)) scale(0.98);
+  }
+}
+@keyframes synclab-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes synclab-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes synclab-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes synclab-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@layer components {
+  .anim-pop[data-side='top'] {
+    --pop-y: 4px;
+  }
+  .anim-pop[data-state='open'],
+  .anim-pop[data-state='delayed-open'],
+  .anim-pop[data-state='instant-open'] {
+    animation: synclab-pop-in var(--dur) var(--ease);
+  }
+  .anim-pop[data-state='closed'],
+  .anim-fade[data-state='closed'],
+  .anim-dialog[data-state='closed'] {
+    animation: synclab-fade-out var(--dur-fast) var(--ease) forwards;
+  }
+  .anim-fade[data-state='open'] {
+    animation: synclab-fade-in var(--dur) var(--ease);
+  }
+  .anim-dialog[data-state='open'] {
+    animation: synclab-dialog-in var(--dur-slow) var(--ease);
+  }
+  .anim-toast[data-state='open'] {
+    animation: synclab-toast-in var(--dur) var(--ease);
+  }
+  .anim-toast[data-state='closed'] {
+    animation: synclab-fade-out var(--dur-fast) var(--ease) forwards;
+  }
+  .anim-toast[data-swipe='move'] {
+    transform: translateX(var(--radix-toast-swipe-move-x));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

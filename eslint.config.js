@@ -51,7 +51,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.ts', '**/*.itest.ts', '**/*.test.tsx', 'e2e/**', 'scripts/**'],
+    files: [
+      '**/*.test.ts',
+      '**/*.itest.ts',
+      '**/*.test.tsx',
+      'e2e/**',
+      'scripts/**',
+      'apps/*/scripts/**',
+    ],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
       'no-console': 'off',
