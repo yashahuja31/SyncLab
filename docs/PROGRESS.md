@@ -40,14 +40,9 @@ Verified:
 - Rooms: create (starter Yjs snapshot), list, read, rename, delete, invite preview/join, leave, members list/role change/remove, invite regenerate/revoke, member and room limits.
 - Control bus (Redis pub/sub) publishing member-updated / member-removed / member-joined / room-renamed / room-deleted for the sync server (Phase 2).
 - OpenAPI via fastify-type-provider-zod, Swagger UI at /docs. Helmet, CORS allow-list, Redis-backed global rate limit, uniform error shape.
-- Initial Prisma migration; idempotent seed (demo users ada/grace/alan, password unless SEED_DEMO_PASSWORD is set, and a demo room).
+- Initial Prisma migration; idempotent seed (demo users ada/grace/alan, password `synclab-demo-2026` unless SEED_DEMO_PASSWORD is set, and a demo room).
 
-Verified: typecheck and lint clean; Unknown command: "test"
-
-Did you mean this?
-npm test # Test a package
-To see a list of supported npm commands, run:
-npm help 57 tests pass (shared, server unit, server integration against real Postgres + Redis); coverage 85.1 % lines / 75.2 % branches; seed run twice (second run reports data already present).
+Verified: typecheck and lint clean; `npm test` 57 tests pass (shared, server unit, server integration against real Postgres + Redis); coverage 85.1 % lines / 75.2 % branches; seed run twice (second run reports data already present).
 
 ## Resuming
 

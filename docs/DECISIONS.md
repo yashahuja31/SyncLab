@@ -48,7 +48,7 @@ The API table lists member listing as owner-only. Every member can read it becau
 
 ## D12. Invite joins default to the editor role
 
-New members joining by invite become editors (pair programming and hackathons are the main use). suits classrooms. Owners can change roles at any time. was added so a link can resolve the room before .
+New members joining by invite become editors (pair programming and hackathons are the main use). `DEFAULT_JOIN_ROLE=viewer` suits classrooms. Owners can change roles at any time. `GET /api/invites/:code` was added so a `/join/:code` link can resolve the room before `POST /api/rooms/:id/join`.
 
 ## D13. Refresh reuse grace window
 
@@ -56,8 +56,8 @@ Two tabs refreshing at the same moment would otherwise look like token theft and
 
 ## D14. Integration tests use a separate database
 
-Integration tests run against and Redis logical database 15. Global setup creates and migrates that database, so tests never touch development data.
+Integration tests run against `<DATABASE_URL db>_test` and Redis logical database 15. Global setup creates and migrates that database, so tests never touch development data.
 
 ## D15. Account lockout is per account and temporary
 
-After failures the account is locked for (default 15 min). This is combined with a per-IP rate limit on the auth endpoints. The residual risk (an attacker can temporarily lock a known account) is accepted and noted in SECURITY.md.
+After `LOGIN_MAX_FAILURES` failures the account is locked for `LOGIN_LOCKOUT_SEC` (default 15 min). This is combined with a per-IP rate limit on the auth endpoints. The residual risk (an attacker can temporarily lock a known account) is accepted and noted in SECURITY.md.
