@@ -6,8 +6,7 @@ import {
 } from '@synclab/shared';
 import { Check } from 'lucide-react';
 import { RadioGroup } from 'radix-ui';
-import { useState, type SubmitEvent, type ReactNode } from 'react';
-import { useClerk } from '@clerk/react';
+import { lazy, Suspense, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { ApiError } from '../api/client';
@@ -33,6 +32,8 @@ import { PRESENCE_NAMES } from '../design/tokens';
 import { presenceVar } from '../lib/presence';
 import { clerkEnabled } from '../lib/clerk-env';
 import { toast } from '../lib/toast';
+
+const ClerkSecuritySection = lazy(() => import('./settings/ClerkSecuritySection'));
 
 type Tab = 'appearance' | 'editor' | 'account' | 'shortcuts';
 const TABS: Tab[] = ['appearance', 'editor', 'account', 'shortcuts'];
@@ -348,26 +349,6 @@ function PasswordSection() {
   );
 }
 
-function ClerkSecuritySection() {
-  const clerk = useClerk();
-  return (
-    <Section
-      title="Sign-in and security"
-      description="Your email, password and two-step verification are managed by Clerk."
-    >
-      <div>
-        <Button
-          onClick={() => {
-            clerk.openUserProfile();
-          }}
-        >
-          Manage sign-in and security
-        </Button>
-      </div>
-    </Section>
-  );
-}
-
 function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
@@ -508,7 +489,9 @@ export default function Settings() {
               <>
                 <ProfileSection />
                 {user?.authProvider === 'clerk' && clerkEnabled ? (
-                  <ClerkSecuritySection />
+                  <Suspense fallback={null}>
+                    <ClerkSecuritySection />
+                  </Suspense>
                 ) : (
                   <PasswordSection />
                 )}

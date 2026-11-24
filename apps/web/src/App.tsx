@@ -1,18 +1,18 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { RouterProvider } from 'react-router';
 import { useAuth } from './api/auth-store';
 import { queryClient } from './api/queries';
-import { ClerkProvider } from '@clerk/react';
 import { bootstrapSession, scheduleTokenRefresh } from './api/session';
-import { ClerkBridge } from './app/ClerkBridge';
-import { CLERK_PUBLISHABLE_KEY, clerkEnabled } from './lib/clerk-env';
+import { clerkEnabled } from './lib/clerk-env';
 import { PreferencesSync } from './app/PreferencesSync';
 import { router } from './app/router';
 import { Toaster } from './components/ui/Toast';
 import { TooltipProvider } from './components/ui/Tooltip';
 import { watchSystemTheme } from './theme/appearance';
+
+const ClerkRoot = lazy(() => import('./app/ClerkRoot'));
 
 function Root() {
   useEffect(() => watchSystemTheme(), []);
@@ -45,9 +45,10 @@ function Root() {
 export function App() {
   if (!clerkEnabled) return <Root />;
   return (
-    <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/">
-      <ClerkBridge />
-      <Root />
-    </ClerkProvider>
+    <Suspense fallback={null}>
+      <ClerkRoot>
+        <Root />
+      </ClerkRoot>
+    </Suspense>
   );
 }

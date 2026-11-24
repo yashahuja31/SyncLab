@@ -154,3 +154,30 @@ export const useDeleteAccount = () =>
     mutationFn: (input: DeleteAccountRequest) =>
       api<{ transferred: number; deleted: number }>('/api/me', { method: 'DELETE', body: input }),
   });
+
+export function useUpdateMemberRole(roomId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: 'editor' | 'viewer' }) =>
+      api<Member>(`/api/rooms/${roomId}/members/${userId}`, { method: 'PATCH', body: { role } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.members(roomId) }),
+  });
+}
+
+export function useRemoveMember(roomId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<undefined>(`/api/rooms/${roomId}/members/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.members(roomId) }),
+  });
+}
+
+export function useRevokeInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<InviteResponse>(`/api/rooms/${id}/invite`, { method: 'DELETE' }),
+    onSuccess: (_res, id) => qc.invalidateQueries({ queryKey: keys.room(id) }),
+  });
+}

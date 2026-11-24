@@ -4,19 +4,19 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 
 ## Status
 
-| Phase | Title                 | State   |
-| ----- | --------------------- | ------- |
-| 0     | Foundation            | done    |
-| 1     | Accounts and rooms    | done    |
-| 2     | Sync server           | done    |
-| 3     | Design foundations    | done    |
-| 4     | App shell and screens | done    |
-| 5     | Editor workspace      | next    |
-| 6     | Whiteboard            | pending |
-| 7     | Execution engine      | pending |
-| 8     | Hardening             | pending |
-| 9     | Verification          | pending |
-| 10    | Release               | pending |
+| Phase | Title                 | State                        |
+| ----- | --------------------- | ---------------------------- |
+| 0     | Foundation            | done                         |
+| 1     | Accounts and rooms    | done                         |
+| 2     | Sync server           | done                         |
+| 3     | Design foundations    | done                         |
+| 4     | App shell and screens | done                         |
+| 5     | Editor workspace      | done (visual review pending) |
+| 6     | Whiteboard            | next                         |
+| 7     | Execution engine      | pending                      |
+| 8     | Hardening             | pending                      |
+| 9     | Verification          | pending                      |
+| 10    | Release               | pending                      |
 
 ## Phase 0: Foundation (done)
 
@@ -101,6 +101,33 @@ Last verified (review on 2026-11-24): typecheck, lint and format clean; `npm tes
 - Seed: four demo rooms with runnable sample programs in all three languages (idempotent).
 - Server: session refresh has its own rate limit (D22), with an integration test.
 - `npm run screenshots` (`scripts/capture-screenshots.ts`): 12 screens × 2 sizes × 2 themes, failing on console errors. It also writes the landing hero images. The design review ran two rounds and found 8 issues, all fixed (`docs/screenshots/REVIEW.md`).
+
+## Between phases 4 and 5: brand and Clerk
+
+- The supplied logo (`logos/D-braces-carets`) is integrated everywhere (D26).
+- Optional Clerk sign-in, enabled by its keys (D25), with 10 integration tests using a fake Clerk gateway.
+- A session refresh that fails offline or on 429/5xx no longer signs the user out.
+
+## Phase 5: Editor workspace (done; visual review pending)
+
+- `RoomConnection`: owns the Y.Doc, the y-websocket provider (its built-in reconnect is disabled) and the events socket. Every (re)connect fetches a fresh single-use ticket. Exponential backoff runs 0.5 s → 15 s. Close codes: 4403 means removed, 4404 means room deleted, a ticket 403 or 404 maps to removed, forbidden or deleted. Online and offline events are followed, and "Retry now" skips the backoff. Live role changes and removal for the current user arrive from room events. Edits made while disconnected stay in the doc and sync on reconnect.
+- Monaco (lazy chunk; workers bundled by Vite, no CDN) bound to `Y.Text` with y-monaco:
+  - `synclab-light`/`synclab-dark` themes built from tokens and a new syntax palette;
+  - remote cursors and selections in presence colors with name flags (CSS-escaped names);
+  - per-user font size, word wrap, minimap and tab size;
+  - read-only for viewers, with Monaco's own message.
+- Workspace toolbar:
+  - inline rename for the owner;
+  - role chip, live presence avatars, connection pill;
+  - Code / Split / Board layout switch;
+  - shared language picker (`meta.language`, disabled for viewers);
+  - download code, Members, Share (owner), theme toggle.
+- Viewer banner and a reconnecting/offline banner. Resizable editor and whiteboard panes (`react-resizable-panels` v4) whose sizes are remembered; tabs on phones.
+- Members dialog: online dots; owner changes roles and removes members with confirmation. Invite dialog: copy, new link, turn invites off.
+- Vite alias for monaco-editor 0.57 deep imports used by y-monaco. Clerk code is lazy-loaded, so builds without Clerk do not ship it (main chunk 224 → 200 kB gzipped).
+- Tests: 14 new (room connection lifecycle with fake sockets, cursor CSS, shared language).
+
+Not yet done for Phase 5: the screenshot design review. The API dev server was stopped by Claude Code for low system memory, and it is not restarted without the user's go-ahead. The review runs together with Phase 6.
 
 ## Resuming
 

@@ -183,3 +183,39 @@ export const motion = {
 };
 
 export { ACCENTS };
+
+/**
+ * Syntax colors for the Monaco themes (`synclab-light` / `synclab-dark`). A restrained, Xcode-like
+ * palette: keywords and types carry the weight, everything else stays close to the text color.
+ */
+export const syntax: Record<
+  ThemeName,
+  {
+    keyword: string;
+    string: string;
+    number: string;
+    comment: string;
+    type: string;
+    fn: string;
+    preproc: string;
+  }
+> = {
+  light: {
+    keyword: '#9B2393',
+    string: '#C41A16',
+    number: '#1C00CF',
+    comment: '#5D6C79',
+    type: '#0B4F79',
+    fn: '#326D74',
+    preproc: '#643820',
+  },
+  dark: {
+    keyword: '#FC5FA3',
+    string: '#FC6A5D',
+    number: '#D0BF69',
+    comment: '#7F8C98',
+    type: '#5DD8FF',
+    fn: '#67B7A4',
+    preproc: '#FD8F3F',
+  },
+};

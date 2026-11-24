@@ -1,0 +1,122 @@
+import type { Language, Preferences } from '@synclab/shared';
+import { useEffect, useRef } from 'react';
+import { MonacoBinding } from 'y-monaco';
+import type { Awareness } from 'y-protocols/awareness';
+import type * as Y from 'yjs';
+import { useAppearance } from '../../theme/appearance';
+import { monaco } from './monaco-setup';
+import { remoteSelectionCss, type AwarenessEntry, type PresenceUser } from './presence-styles';
+
+const MONACO_LANGUAGE: Record<Language, string> = {
+  cpp: 'cpp',
+  python: 'python',
+  javascript: 'javascript',
+};
+
+type Props = {
+  text: Y.Text;
+  awareness: Awareness;
+  language: Language;
+  readOnly: boolean;
+  prefs: Pick<Preferences, 'editorFontSize' | 'editorWordWrap' | 'editorMinimap' | 'editorTabSize'>;
+  /** Called with the editor so the toolbar can focus it or read its value. */
+  onReady?: (editor: monaco.editor.IStandaloneCodeEditor) => void;
+};
+
+function awarenessEntries(awareness: Awareness): AwarenessEntry[] {
+  return [...awareness.getStates().entries()].map(([clientId, state]) => ({
+    clientId,
+    user: (state as { user?: PresenceUser }).user ?? null,
+  }));
+}
+
+/**
+ * Monaco bound to the room's shared Y.Text through y-monaco. Remote cursors and selections come from
+ * awareness and are drawn in each collaborator's presence color with a name flag.
+ */
+export default function CodeEditor({ text, awareness, language, readOnly, prefs, onReady }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const resolved = useAppearance((s) => s.resolved);
+
+  // Create the editor and binding once per document.
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const model = monaco.editor.createModel('', MONACO_LANGUAGE[language]);
+    model.setEOL(monaco.editor.EndOfLineSequence.LF);
+    const editor = monaco.editor.create(el, {
+      model,
+      theme: `synclab-${useAppearance.getState().resolved}`,
+      automaticLayout: true,
+      fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono'),
+      fontLigatures: false,
+      scrollBeyondLastLine: false,
+      renderLineHighlight: 'line',
+      smoothScrolling: true,
+      padding: { top: 12, bottom: 12 },
+      lineNumbersMinChars: 3,
+      overviewRulerBorder: false,
+      hideCursorInOverviewRuler: true,
+      scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+      guides: { indentation: true },
+      ariaLabel: 'Shared code editor',
+    });
+    const binding = new MonacoBinding(text, model, new Set([editor]), awareness);
+    editorRef.current = editor;
+    onReady?.(editor);
+
+    const style = document.createElement('style');
+    style.dataset.synclab = 'remote-selections';
+    document.head.appendChild(style);
+    const paint = () => {
+      style.textContent = remoteSelectionCss(awarenessEntries(awareness), awareness.clientID);
+    };
+    paint();
+    awareness.on('change', paint);
+
+    return () => {
+      awareness.off('change', paint);
+      style.remove();
+      binding.destroy();
+      editor.dispose();
+      model.dispose();
+      editorRef.current = null;
+    };
+    // The binding is tied to this document; option changes are applied by the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, awareness]);
+
+  useEffect(() => {
+    const model = editorRef.current?.getModel();
+    if (model) monaco.editor.setModelLanguage(model, MONACO_LANGUAGE[language]);
+  }, [language]);
+
+  useEffect(() => {
+    monaco.editor.setTheme(`synclab-${resolved}`);
+  }, [resolved]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.updateOptions({
+      readOnly,
+      readOnlyMessage: {
+        value: 'You are viewing this room. Ask the owner for edit access to make changes.',
+      },
+      fontSize: prefs.editorFontSize,
+      lineHeight: Math.round(prefs.editorFontSize * 1.55),
+      wordWrap: prefs.editorWordWrap ? 'on' : 'off',
+      minimap: { enabled: prefs.editorMinimap, renderCharacters: false, scale: 1 },
+    });
+    editor.getModel()?.updateOptions({ tabSize: prefs.editorTabSize, insertSpaces: true });
+  }, [
+    readOnly,
+    prefs.editorFontSize,
+    prefs.editorWordWrap,
+    prefs.editorMinimap,
+    prefs.editorTabSize,
+  ]);
+
+  return <div ref={host} className="h-full w-full" data-testid="code-editor" />;
+}

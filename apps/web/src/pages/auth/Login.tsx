@@ -1,15 +1,18 @@
 import { LoginRequestSchema } from '@synclab/shared';
-import { useState, type SubmitEvent } from 'react';
+import { lazy, Suspense, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { login } from '../../api/session';
 import { Button } from '../../components/ui/Button';
 import { Field, Input, PasswordInput } from '../../components/ui/Field';
+import { Spinner } from '../../components/ui/Spinner';
 import { Banner } from '../../components/ui/Status';
 import { safeNext } from '../../lib/redirect';
 import { clerkEnabled } from '../../lib/clerk-env';
 import { AuthLayout } from './AuthLayout';
-import { ClerkSignInPanel } from './ClerkPanels';
+const ClerkSignInPanel = lazy(() =>
+  import('./ClerkPanels').then((m) => ({ default: m.ClerkSignInPanel })),
+);
 
 const REASONS: Record<string, string> = {
   expired: 'Your session ended. Sign in again to pick up where you left off.',
@@ -69,7 +72,9 @@ export default function Login() {
       }
     >
       {clerkEnabled && !useLocal ? (
-        <ClerkSignInPanel next={next} />
+        <Suspense fallback={<Spinner size={18} label="Loading sign-in" />}>
+          <ClerkSignInPanel next={next} />
+        </Suspense>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
           {reason && !formError && <Banner tone="info" title={reason} />}

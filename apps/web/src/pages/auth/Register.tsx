@@ -1,15 +1,18 @@
 import { PASSWORD_MIN_LENGTH, RegisterRequestSchema } from '@synclab/shared';
-import { useState, type SubmitEvent } from 'react';
+import { lazy, Suspense, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { register } from '../../api/session';
 import { Button } from '../../components/ui/Button';
 import { Field, Input, PasswordInput } from '../../components/ui/Field';
+import { Spinner } from '../../components/ui/Spinner';
 import { Banner } from '../../components/ui/Status';
 import { safeNext } from '../../lib/redirect';
 import { clerkEnabled } from '../../lib/clerk-env';
 import { AuthLayout } from './AuthLayout';
-import { ClerkSignUpPanel } from './ClerkPanels';
+const ClerkSignUpPanel = lazy(() =>
+  import('./ClerkPanels').then((m) => ({ default: m.ClerkSignUpPanel })),
+);
 
 type Form = { displayName: string; username: string; email: string; password: string };
 const EMPTY: Form = { displayName: '', username: '', email: '', password: '' };
@@ -86,7 +89,9 @@ export default function Register() {
       }
     >
       {clerkEnabled && !useLocal ? (
-        <ClerkSignUpPanel next={next} />
+        <Suspense fallback={<Spinner size={18} label="Loading sign-in" />}>
+          <ClerkSignUpPanel next={next} />
+        </Suspense>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
           {formError && <Banner tone="danger" title={formError} />}
