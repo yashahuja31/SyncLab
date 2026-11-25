@@ -55,6 +55,10 @@
     {
       "key": "pollCount",
       "value": ""
+    },
+    {
+      "key": "projectJobId",
+      "value": ""
     }
   ],
   "item": [
@@ -582,7 +586,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{ \"name\": \"Bad\", \"language\": \"rust\" }"
+              "raw": "{ \"name\": \"Bad\", \"language\": \"cobol\" }"
             }
           }
         },
@@ -951,6 +955,7 @@
                   "    pm.expect(b.status).to.eql('success');",
                   "    pm.expect(b.stdout).to.eql('42\\n');",
                   "    pm.expect(b.exitCode).to.eql(0);",
+                  "    pm.expect(b.entry).to.eql('main.py');",
                   "    pm.expect(b.ranBy.id).to.eql(pm.collectionVariables.get('ownerId'));",
                   "    pm.expect(b).to.not.have.property('source');",
                   "  });",
@@ -1068,6 +1073,212 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/executions/00000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "name": "Owner runs a Python project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 with a job id', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.jobId).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.collectionVariables.set('projectJobId', b.jobId);",
+                  "  pm.collectionVariables.set('pollCount', '0');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"language\":\"python\",\"entry\":\"app/main.py\",\"source\":\"from lib.util import twice\\nprint(twice(int(input())))\",\"files\":[{\"path\":\"lib/util.py\",\"content\":\"def twice(x):\\n    return 2 * x\\n\"}],\"stdin\":\"21\"}"
+            }
+          }
+        },
+        {
+          "name": "Project run result arrives",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Give the worker a moment between polls.",
+                  "const n = Number(pm.collectionVariables.get('pollCount') || '0');",
+                  "if (n > 0) setTimeout(() => {}, 500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "const n = Number(pm.collectionVariables.get('pollCount') || '0');",
+                  "if ((b.status === 'queued' || b.status === 'running') && n < 40) {",
+                  "  pm.collectionVariables.set('pollCount', String(n + 1));",
+                  "  pm.execution.setNextRequest('Project run result arrives');",
+                  "} else {",
+                  "  pm.test('the entry file imported the other project file and printed 42', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(b.status).to.eql('success');",
+                  "    pm.expect(b.language).to.eql('python');",
+                  "    pm.expect(b.entry).to.eql('app/main.py');",
+                  "    pm.expect(b.stdout).to.eql('42\\n');",
+                  "    pm.expect(b.exitCode).to.eql(0);",
+                  "    pm.expect(b).to.not.have.property('files');",
+                  "    pm.expect(b).to.not.have.property('source');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/executions/{{projectJobId}}"
+          }
+        },
+        {
+          "name": "Project path outside the project is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 validation_failed on files.0.path', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('validation_failed');",
+                  "  pm.expect(e.details.map((d) => d.path)).to.include('files.0.path');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"language\":\"python\",\"source\":\"print(1)\",\"files\":[{\"path\":\"../evil.py\",\"content\":\"print(2)\"}]}"
+            }
+          }
+        },
+        {
+          "name": "Two project files at one path is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 validation_failed naming the clash', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('validation_failed');",
+                  "  pm.expect(e.message).to.eql('Two files have the path main.py. Rename one of them.');",
+                  "  pm.expect(e.details.map((d) => d.path)).to.include('files');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"language\":\"python\",\"source\":\"print(1)\",\"files\":[{\"path\":\"main.py\",\"content\":\"print(2)\"}]}"
+            }
+          }
+        },
+        {
+          "name": "Project file where a folder must be is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 validation_failed naming the clash', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('validation_failed');",
+                  "  pm.expect(e.message).to.eql('app is both a file and a folder. Rename one of them.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"language\":\"python\",\"entry\":\"app/main.py\",\"source\":\"print(1)\",\"files\":[{\"path\":\"app\",\"content\":\"\"}]}"
+            }
+          }
+        },
+        {
+          "name": "Entry file in another language is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 validation_failed on entry', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('validation_failed');",
+                  "  pm.expect(e.message).to.eql('main.js is not a Python file.');",
+                  "  pm.expect(e.details.map((d) => d.path)).to.include('entry');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"language\":\"python\",\"entry\":\"main.js\",\"source\":\"console.log(1)\"}"
+            }
           }
         },
         {

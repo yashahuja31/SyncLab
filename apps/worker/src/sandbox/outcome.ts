@@ -72,7 +72,7 @@ export function classifyRun(r: ContainerResult, limits: OutcomeLimits): Executio
 }
 
 /**
- * Map the C++ compile container. Returns null when compilation succeeded and the binary (stdout)
+ * Map a compile container. Returns null when compilation succeeded and the binary (stdout)
  * can be run; otherwise the outcome to report.
  */
 export function classifyCompile(

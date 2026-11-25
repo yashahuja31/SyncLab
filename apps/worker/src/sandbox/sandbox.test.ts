@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DockerStreamDemuxer, OutputCapture } from './capture.js';
 import { classifyCompile, classifyRun } from './outcome.js';
 import { containerOptions, type ContainerResult, type ContainerSpec } from './sandbox.js';
-import { createTar } from './tar.js';
+import { createTar, splitPath } from './tar.js';
 
 const limits = { timeoutMs: 10_000, memoryMb: 256, outputLimitBytes: 64 * 1024 };
 const result = (over: Partial<ContainerResult> = {}): ContainerResult => ({
@@ -38,7 +38,38 @@ describe('tar writer', () => {
 
   it('refuses names that could escape the job directory', () => {
     expect(() => createTar([{ name: '../etc/passwd', data: Buffer.alloc(0) }])).toThrow();
-    expect(() => createTar([{ name: 'a/b', data: Buffer.alloc(0) }])).toThrow();
+    expect(() => createTar([{ name: '/etc/passwd', data: Buffer.alloc(0) }])).toThrow();
+    expect(() => createTar([{ name: 'src/../../x', data: Buffer.alloc(0) }])).toThrow();
+    expect(() => createTar([{ name: 'a//b', data: Buffer.alloc(0) }])).toThrow();
+    expect(() => createTar([{ name: '-rf', data: Buffer.alloc(0) }])).toThrow();
+  });
+
+  it('writes folders and nested files', () => {
+    const tar = createTar(
+      [
+        { type: 'dir', name: 'src/lib' },
+        { name: 'src/lib/util.py', data: Buffer.from('x') },
+      ],
+      0,
+    );
+    expect(tar.subarray(0, 8).toString()).toBe('src/lib/');
+    expect(tar[156]).toBe(0x35); // directory
+    expect(tar.subarray(100, 107).toString()).toBe('0000755');
+    expect(tar.subarray(124, 135).toString()).toBe('00000000000');
+    expect(tar.subarray(512, 527).toString()).toBe('src/lib/util.py');
+    expect(tar[512 + 156]).toBe(0x30); // regular file
+    expect(tar.length).toBe(512 + 512 + 512 + 1024);
+  });
+
+  it('puts the start of long paths in the ustar prefix field', () => {
+    const folder = `src/${'a'.repeat(60)}/${'b'.repeat(60)}`;
+    const tar = createTar([{ name: `${folder}/main.py`, data: Buffer.alloc(0) }], 0);
+    const name = `${'b'.repeat(60)}/main.py`;
+    expect(tar.subarray(0, name.length).toString()).toBe(name);
+    expect(tar.subarray(345, 345 + 64).toString()).toBe(`src/${'a'.repeat(60)}`);
+    expect(tar[345 + 64]).toBe(0);
+    expect(splitPath('short/name')).toEqual({ prefix: '', name: 'short/name' });
+    expect(() => splitPath('x'.repeat(300))).toThrow();
   });
 });
 
@@ -81,7 +112,7 @@ describe('output capture and demuxing', () => {
 describe('container options', () => {
   const spec: ContainerSpec = {
     jobId: 'job-1',
-    image: 'synclab-runtime-python:1.0.0',
+    image: 'synclab-runtime-python:1.1.0',
     args: ['run-python'],
     input: Buffer.alloc(0),
     timeoutMs: 10_000,

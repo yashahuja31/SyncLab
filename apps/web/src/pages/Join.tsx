@@ -1,5 +1,4 @@
 import { Users } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useInvitePreview, useJoinRoom } from '../api/queries';
@@ -9,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { buttonClass } from '../components/ui/button-class';
 import { Spinner } from '../components/ui/Spinner';
 import { Banner } from '../components/ui/Status';
+import { useDocumentTitle } from '../lib/title';
 import { InviteInvalid } from './system/SystemPages';
 
 /** /join/:code: preview the room behind an invite link, then join it. */
@@ -18,9 +18,7 @@ export default function Join() {
   const preview = useInvitePreview(code, code.length > 0);
   const join = useJoinRoom();
 
-  useEffect(() => {
-    document.title = preview.data ? `Join ${preview.data.name} · SyncLab` : 'Join a room · SyncLab';
-  }, [preview.data]);
+  useDocumentTitle(preview.data ? `Join ${preview.data.name}` : 'Join a room');
 
   if (preview.isPending) {
     return (

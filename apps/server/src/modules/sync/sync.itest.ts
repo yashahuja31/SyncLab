@@ -32,6 +32,7 @@ const BASE = {
   MAX_CONNECTIONS_PER_USER: '4',
   MAX_YJS_UPDATE_BYTES: '4096',
   MAX_SHAPES_PER_ROOM: '3',
+  MAX_FILES_PER_ROOM: '3',
 };
 
 let ctx: TestContext;
@@ -202,6 +203,21 @@ describe('document sync', () => {
     expect(a.doc.getArray('zorder').length).toBe(3);
   });
 
+  it('caps the number of files and folders per room, dropping the extra files and their text', async () => {
+    const a = await client(owner);
+    await waitFor(() => a.doc.getMap('files').size === 1); // main.py from the room's creation
+    a.doc.transact(() => {
+      for (let i = 0; i < 4; i++) {
+        const id = `f_${String(i)}`;
+        a.doc.getMap('files').set(id, { kind: 'file', name: `f${String(i)}.py`, parentId: null });
+        a.doc.getMap('contents').set(id, new Y.Text('x'));
+      }
+    });
+    await waitFor(() => a.doc.getMap('files').size === 3, 5000, 'server to trim files');
+    const kept = [...a.doc.getMap('files').keys()].filter((k) => k !== 'main');
+    expect([...a.doc.getMap('contents').keys()].sort()).toEqual(kept.sort());
+  });
+
   it('closes connections that send oversized messages with 4413', async () => {
     const c = rawClient(port, 'ws', room.id, await issueTicket(ctx, owner, room.id));
     await c.opened;
@@ -331,6 +347,50 @@ describe('membership changes close live connections', () => {
     });
     await waitFor(() => ev.json().some((e) => (e as RoomEvent).type === 'room-renamed'));
     ev.close();
+  });
+});
+
+describe('project tree', () => {
+  it('gives a room made before projects a file tree on load, keeping its code, and saves it', async () => {
+    // Replace the stored document with one from before projects: code and language only.
+    const legacy = new Y.Doc();
+    legacy.getText('monaco').insert(0, 'print("old room")');
+    legacy.getMap('meta').set('language', 'python');
+    await ctx.db.yjsUpdate.deleteMany({ where: { roomId: room.id } });
+    await ctx.db.yjsSnapshot.update({
+      where: { roomId: room.id },
+      data: { state: new Uint8Array(Y.encodeStateAsUpdate(legacy)), lastUpdateId: 0n },
+    });
+
+    const a = await client(owner);
+    await waitFor(() => a.doc.getMap('files').size === 1, 5000, 'the tree to arrive');
+    expect(a.doc.getMap('files').get('main')).toEqual({
+      kind: 'file',
+      name: 'main.py',
+      parentId: null,
+    });
+    expect(a.text()).toBe('print("old room")');
+
+    await ctx.services.sync.room(room.id)?.persistNow();
+    const loaded = await new YjsPersistence(ctx.db, {
+      warn: () => undefined,
+      error: () => undefined,
+    }).load(room.id);
+    expect(loaded?.doc.getMap('files').get('main')).toMatchObject({ name: 'main.py' });
+    expect(loaded?.doc.getMap('meta').get('project')).toBe(true);
+  });
+
+  it('syncs new files and folders, with their text, between members', async () => {
+    const a = await client(owner);
+    const b = await client(editor);
+    a.doc.transact(() => {
+      a.doc.getMap('files').set('f_dir', { kind: 'folder', name: 'lib', parentId: null });
+      a.doc.getMap('files').set('f_util', { kind: 'file', name: 'util.py', parentId: 'f_dir' });
+      a.doc.getMap('contents').set('f_util', new Y.Text('def f(): pass'));
+    });
+    await waitFor(() => b.doc.getMap('files').size === 3, 5000, 'files to reach the editor');
+    const text = b.doc.getMap('contents').get('f_util');
+    expect(text instanceof Y.Text ? text.toJSON() : null).toBe('def f(): pass');
   });
 });
 

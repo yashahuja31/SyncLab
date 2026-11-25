@@ -12,7 +12,8 @@ describe('loadConfig', () => {
     const c = loadConfig(base);
     expect(c.port).toBe(4000);
     expect(c.accessTokenTtlSec).toBe(900);
-    expect(c.limits.maxSourceBytes).toBe(64 * 1024);
+    expect(c.limits.maxSourceBytes).toBe(256 * 1024);
+    expect(c.limits.maxFilesPerRoom).toBe(500);
     expect(c.corsOrigins).toEqual(['http://localhost:3000']);
   });
 

@@ -25,7 +25,7 @@ vi.mock('./room-connection', () => ({
   },
 }));
 
-const { usePresence, useRoomConnection } = await import('./hooks');
+const { useFileViewers, usePresence, useRoomConnection } = await import('./hooks');
 
 /** A remote tab: its own awareness, whose state is copied into `local` like the provider does. */
 function remote(local: Awareness, user: { id: string; name: string; color: number } | null) {
@@ -91,6 +91,71 @@ describe('usePresence', () => {
   it('stops listening after unmount', () => {
     const off = vi.spyOn(local, 'off');
     const { unmount } = renderHook(() => usePresence(local, 'me'));
+    unmount();
+    expect(off).toHaveBeenCalledWith('change', expect.any(Function));
+  });
+});
+
+describe('useFileViewers', () => {
+  /** A remote tab with any awareness state, copied into `local` like the provider does. */
+  function remoteState(state: Record<string, unknown>) {
+    const aw = new Awareness(new Y.Doc());
+    aw.setLocalState(state);
+    applyAwarenessUpdate(local, encodeAwarenessUpdate(aw, [aw.clientID]), 'remote');
+    return aw;
+  }
+  const ada = { id: 'a', name: 'Ada', color: 3 };
+  const grace = { id: 'g', name: 'Grace', color: 2 };
+  const ids = (m: Map<string, { id: string }[]>) =>
+    Object.fromEntries([...m].map(([file, users]) => [file, users.map((u) => u.id)]));
+
+  it('returns an empty map without an awareness', () => {
+    const { result } = renderHook(() => useFileViewers(null, 'me'));
+    expect(result.current.size).toBe(0);
+  });
+
+  it('groups other people by open file, once per user, skipping me and states without a file', () => {
+    local.setLocalState({ user: { id: 'me', name: 'Me', color: 0 }, file: 'main' });
+    remoteState({ user: { id: 'me', name: 'Me', color: 0 }, file: 'f_util' }); // my other tab
+    remoteState({ user: ada, file: 'main' });
+    remoteState({ user: ada, file: 'main' }); // Ada's second tab, same file
+    remoteState({ user: grace, file: 'main' });
+    remoteState({ user: { id: 'z', name: 'Zed', color: 1 } }); // no file yet
+    remoteState({ user: { id: 'n', name: 'Nul', color: 4 }, file: null }); // nothing open
+    remoteState({ file: 'f_util' }); // no user
+    const { result } = renderHook(() => useFileViewers(local, 'me'));
+    expect(ids(result.current)).toEqual({ main: ['a', 'g'] });
+  });
+
+  it('lists a person under each file their tabs have open', () => {
+    remoteState({ user: ada, file: 'main' });
+    remoteState({ user: ada, file: 'f_util' });
+    const { result } = renderHook(() => useFileViewers(local, 'me'));
+    expect(ids(result.current)).toEqual({ main: ['a'], f_util: ['a'] });
+  });
+
+  it('follows people as they switch files and leave', () => {
+    const { result } = renderHook(() => useFileViewers(local, 'me'));
+    expect(result.current.size).toBe(0);
+    let tab!: Awareness;
+    act(() => {
+      tab = remoteState({ user: ada, file: 'main' });
+    });
+    expect(ids(result.current)).toEqual({ main: ['a'] });
+    act(() => {
+      tab.setLocalStateField('file', 'f_util');
+      applyAwarenessUpdate(local, encodeAwarenessUpdate(tab, [tab.clientID]), 'remote');
+    });
+    expect(ids(result.current)).toEqual({ f_util: ['a'] });
+    act(() => {
+      removeAwarenessStates(local, [tab.clientID], 'remote');
+    });
+    expect(result.current.size).toBe(0);
+  });
+
+  it('stops listening after unmount', () => {
+    const off = vi.spyOn(local, 'off');
+    const { unmount } = renderHook(() => useFileViewers(local, 'me'));
     unmount();
     expect(off).toHaveBeenCalledWith('change', expect.any(Function));
   });

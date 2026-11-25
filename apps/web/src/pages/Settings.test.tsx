@@ -136,3 +136,11 @@ describe('Settings account tab: SyncLab accounts', () => {
     });
   });
 });
+
+describe('Settings page title', () => {
+  it('names the browser tab Settings, replacing the previous page title', () => {
+    document.title = 'Rooms · SyncLab';
+    renderAccount(LOCAL);
+    expect(document.title).toBe('Settings · SyncLab');
+  });
+});

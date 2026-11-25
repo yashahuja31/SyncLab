@@ -1,5 +1,5 @@
 import type { Role } from '@synclab/shared';
-import { canWrite } from '@synclab/shared';
+import { canWrite, LANGUAGES } from '@synclab/shared';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import type { WebSocket } from 'ws';
@@ -7,7 +7,7 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import type * as Y from 'yjs';
 import { rewriteAwareness, type Identity } from './awareness-identity.js';
-import { DOC_KEYS } from './doc-state.js';
+import { DOC_KEYS, ensureProjectTree } from './doc-state.js';
 import type { YjsPersistence } from './persistence.js';
 
 /** y-websocket top-level message types. */
@@ -29,6 +29,7 @@ export type SyncConnection = {
 
 export type SharedRoomOptions = {
   maxShapes: number;
+  maxFiles: number;
   compactEveryUpdates: number;
   compactDebounceMs: number;
 };
@@ -69,6 +70,12 @@ export class SharedRoom {
     doc.on('update', this.onDocUpdate);
     this.awareness.on('update', this.onAwarenessUpdate);
     doc.getMap(DOC_KEYS.shapes).observe(this.enforceShapeLimit);
+    doc.getMap(DOC_KEYS.files).observe(this.enforceFileLimit);
+    doc.getMap(DOC_KEYS.contents).observe(this.dropOrphans);
+    doc.getMap(DOC_KEYS.drafts).observe(this.dropOrphans);
+    // Rooms created before projects existed get their tree now; the change is persisted like any
+    // other update and reaches clients in the first sync.
+    doc.transact(() => ensureProjectTree(doc), SERVER_ORIGIN);
   }
 
   addConnection(conn: SyncConnection): void {
@@ -212,6 +219,61 @@ export class SharedRoom {
     }
     this.compactTimer = setTimeout(run, this.options.compactDebounceMs);
   }
+
+  /**
+   * File text (`contents`, keyed by file id) and language drafts (`drafts`, keyed
+   * `<file id>:<language>`) only exist for files in the tree, which the file limit caps. Clients add
+   * them in the same transaction as the file, so anything added without one is removed; this keeps
+   * the room's size bounded by the file limit.
+   */
+  private readonly dropOrphans = (event: Y.YMapEvent<unknown>, tr: Y.Transaction): void => {
+    if (tr.origin === SERVER_ORIGIN) return;
+    const files = this.doc.getMap(DOC_KEYS.files);
+    const map = event.target;
+    const orphans = [...event.changes.keys.entries()]
+      .filter(([, change]) => change.action !== 'delete')
+      .map(([key]) => key)
+      .filter((key) => {
+        const [fileId = '', language, ...rest] = key.split(':');
+        if (map === this.doc.getMap(DOC_KEYS.contents)) return !files.has(key);
+        return (
+          !files.has(fileId) ||
+          rest.length > 0 ||
+          !(LANGUAGES as readonly string[]).includes(language ?? '')
+        );
+      });
+    if (orphans.length === 0) return;
+    queueMicrotask(() => {
+      this.doc.transact(() => {
+        for (const key of orphans) map.delete(key);
+      }, SERVER_ORIGIN);
+    });
+  };
+
+  /** Remove files and folders added beyond the per-room limit, with their text. */
+  private readonly enforceFileLimit = (event: Y.YMapEvent<unknown>, tr: Y.Transaction): void => {
+    if (tr.origin === SERVER_ORIGIN) return;
+    const files = this.doc.getMap(DOC_KEYS.files);
+    const excess = files.size - this.options.maxFiles;
+    if (excess <= 0) return;
+    const added = [...event.changes.keys.entries()]
+      .filter(([, change]) => change.action === 'add')
+      .map(([key]) => key)
+      .slice(-excess);
+    queueMicrotask(() => {
+      this.doc.transact(() => {
+        const contents = this.doc.getMap(DOC_KEYS.contents);
+        const drafts = this.doc.getMap(DOC_KEYS.drafts);
+        for (const key of added) {
+          files.delete(key);
+          contents.delete(key);
+          for (const draft of [...drafts.keys()]) {
+            if (draft.startsWith(`${key}:`)) drafts.delete(draft);
+          }
+        }
+      }, SERVER_ORIGIN);
+    });
+  };
 
   /** Remove shapes added beyond the per-room limit. The server is an authoritative writer. */
   private readonly enforceShapeLimit = (event: Y.YMapEvent<unknown>, tr: Y.Transaction): void => {

@@ -1,6 +1,6 @@
 import type { Language, Shape } from '@synclab/shared';
 import * as Y from 'yjs';
-import { DOC_KEYS } from '../modules/sync/doc-state.js';
+import { DOC_KEYS, ensureProjectTree } from '../modules/sync/doc-state.js';
 
 /** Sample programs for the seeded demo rooms. Each one compiles and runs as written. */
 export const DEMO_CODE = {
@@ -201,6 +201,7 @@ export function createSeedDocState(
     doc.getMap(DOC_KEYS.meta).set('language', language);
     for (const s of shapes) doc.getMap(DOC_KEYS.shapes).set(s.id, s);
     doc.getArray<string>(DOC_KEYS.zorder).push(shapes.map((s) => s.id));
+    ensureProjectTree(doc);
   });
   const state = new Uint8Array(Y.encodeStateAsUpdate(doc));
   doc.destroy();

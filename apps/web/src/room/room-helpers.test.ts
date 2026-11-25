@@ -1,8 +1,5 @@
-import { renderHook, act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import * as Y from 'yjs';
 import { remoteSelectionCss } from './editor/presence-styles';
-import { useSharedLanguage } from './hooks';
 
 describe('remoteSelectionCss', () => {
   it('styles every remote collaborator with their presence color and name', () => {
@@ -36,33 +33,5 @@ describe('remoteSelectionCss', () => {
     );
     expect(css).toContain('content: "a\\"} body{display:none"');
     expect(css.match(/\{/g)?.length).toBe(css.match(/\}/g)?.length);
-  });
-});
-
-describe('useSharedLanguage', () => {
-  it('reads and writes the language in the shared meta map', () => {
-    const doc = new Y.Doc();
-    doc.getMap('meta').set('language', 'cpp');
-    const { result } = renderHook(() => useSharedLanguage(doc));
-    expect(result.current[0]).toBe('cpp');
-    act(() => {
-      result.current[1]('javascript');
-    });
-    expect(doc.getMap('meta').get('language')).toBe('javascript');
-    expect(result.current[0]).toBe('javascript');
-  });
-
-  it('follows remote changes and falls back for unknown values', () => {
-    const doc = new Y.Doc();
-    const { result } = renderHook(() => useSharedLanguage(doc, 'python'));
-    expect(result.current[0]).toBe('python');
-    act(() => {
-      doc.getMap('meta').set('language', 'rust');
-    });
-    expect(result.current[0]).toBe('python');
-    act(() => {
-      doc.getMap('meta').set('language', 'cpp');
-    });
-    expect(result.current[0]).toBe('cpp');
   });
 });

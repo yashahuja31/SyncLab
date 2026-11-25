@@ -1,12 +1,16 @@
 import type { Language, Me, RoomDetail } from '@synclab/shared';
 import {
   DEFAULT_PREFERENCES,
-  LANGUAGE_FILENAMES,
   LANGUAGE_LABELS,
   LANGUAGES,
+  MAIN_FILE_ID,
+  languageForPath,
+  projectLayoutError,
+  withLanguageExtension,
 } from '@synclab/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, Play, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Download, FolderDown, PanelLeft, Play, UserPlus, Users } from 'lucide-react';
+import type * as Y from 'yjs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Group,
@@ -31,15 +35,25 @@ import { Banner, ConnectionPill, StatusChip } from '../components/ui/Status';
 import { useUi } from '../app/ui-store';
 import { MOD, useHotkeys } from '../lib/hotkeys';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/media';
+import { useDocumentTitle } from '../lib/title';
 import { toast } from '../lib/toast';
+import { createZip } from '../lib/zip';
 import { ConsolePane } from '../room/console/ConsolePane';
 import { isFinal, useExecutionEvents, useExecutions, useRunCode } from '../room/executions';
+import { FileExplorer } from '../room/files/FileExplorer';
+import { monacoLanguageFor } from '../room/files/languages';
 import {
-  useConnectionState,
-  usePresence,
-  useRoomConnection,
-  useSharedLanguage,
-} from '../room/hooks';
+  fileText,
+  ProjectError,
+  renameEntry,
+  snapshotFiles,
+  switchLanguage,
+  useProject,
+  type FileEntry,
+  type Project,
+} from '../room/files/project';
+import { importFiles, uploadPath } from '../room/files/upload';
+import { useConnectionState, useFileViewers, usePresence, useRoomConnection } from '../room/hooks';
 import type { RoomConnection } from '../room/room-connection';
 import { InviteDialog, MembersDialog } from '../room/RoomDialogs';
 import { ForbiddenRoom, RemovedFromRoom, RoomGone } from './system/SystemPages';
@@ -121,13 +135,57 @@ function RoomTitle({ room }: { room: RoomDetail }) {
   );
 }
 
-function download(text: string, language: Language): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+function save(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = LANGUAGE_FILENAMES[language];
+  a.download = name;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadFile(doc: Y.Doc, file: FileEntry): void {
+  const text = fileText(doc, file.id)?.toJSON() ?? '';
+  save(new Blob([text], { type: 'text/plain;charset=utf-8' }), file.name);
+}
+
+/** The whole project as `<room-name>.zip`, with the files inside a folder of the same name. */
+function downloadProject(doc: Y.Doc, project: Project, roomName: string): void {
+  const folder =
+    roomName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'project';
+  const encoder = new TextEncoder();
+  const zip = createZip(
+    snapshotFiles(doc, project).map((f) => ({
+      path: `${folder}/${f.path}`,
+      data: encoder.encode(f.content),
+    })),
+  );
+  save(new Blob([zip], { type: 'application/zip' }), `${folder}.zip`);
+}
+
+/** Per-browser memory of the open file and the file panel; storage may be unavailable. */
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage is blocked or full; the choice just is not remembered.
+  }
+}
+const openFileKey = (roomId: string) => `synclab:open-file:${roomId}`;
+const FILES_PANEL_KEY = 'synclab:files-panel';
+
+function runnable(entry: FileEntry | null | undefined): FileEntry | null {
+  return entry?.kind === 'file' && languageForPath(entry.name) ? entry : null;
 }
 
 function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomConnection }) {
@@ -136,8 +194,8 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const synced = useConnectionState(conn, (s) => s.synced);
   const role = useConnectionState(conn, (s) => s.role) ?? room.role;
   const lastEvent = useConnectionState(conn, (s) => s.lastEvent);
-  const [language, setLanguage] = useSharedLanguage(conn.doc);
   const presence = usePresence(conn.provider.awareness, me.id);
+  const viewers = useFileViewers(conn.provider.awareness, me.id);
   const prefs = usePreferences(true).data ?? DEFAULT_PREFERENCES;
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -149,9 +207,97 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const boardPanel = useRef<PanelImperativeHandle | null>(null);
   const layout = useDefaultLayout({ id: 'synclab-room-panes', storage: localStorage });
   const readOnly = role === 'viewer';
-  const text = useMemo(() => conn.doc.getText('monaco'), [conn]);
   // Only one layout is mounted, so there is one editor and one whiteboard on the page.
   const desktop = useMediaQuery(DESKTOP_QUERY);
+
+  // Project files: the tree is shared; which file is open is each person's own choice.
+  const project = useProject(conn.doc);
+  const [openId, setOpenId] = useState<string | null>(() => readStored(openFileKey(room.id)));
+  const [lastRunnableId, setLastRunnableId] = useState<string | null>(null);
+  const [filesPanel, setFilesPanel] = useState(() => readStored(FILES_PANEL_KEY) !== 'closed');
+  const [mobileFiles, setMobileFiles] = useState(false);
+  const showFiles = desktop ? filesPanel : mobileFiles;
+  const active = useMemo((): FileEntry | null => {
+    const chosen = openId === null ? undefined : project.byId.get(openId);
+    if (chosen?.kind === 'file') return chosen;
+    const main = project.byId.get(MAIN_FILE_ID);
+    return main?.kind === 'file' ? main : (project.files[0] ?? null);
+  }, [openId, project]);
+  const activeId = active?.id ?? null;
+  const text = useMemo(
+    () => (activeId === null ? null : fileText(conn.doc, activeId)),
+    [conn, activeId],
+  );
+  const activeLanguage = active ? languageForPath(active.name) : null;
+  // Run uses the open file when it is a program, otherwise the last program that was open.
+  const runTarget = useMemo(
+    () =>
+      runnable(active) ??
+      runnable(lastRunnableId === null ? null : project.byId.get(lastRunnableId)) ??
+      runnable(project.byId.get(MAIN_FILE_ID)) ??
+      project.files.find((f) => runnable(f)) ??
+      null,
+    [active, lastRunnableId, project],
+  );
+  const openFile = useCallback(
+    (id: string) => {
+      setOpenId(id);
+      writeStored(openFileKey(room.id), id);
+      if (runnable(project.byId.get(id))) setLastRunnableId(id);
+      setMobileFiles(false);
+    },
+    [project, room.id],
+  );
+  const toggleFiles = () => {
+    if (desktop) {
+      writeStored(FILES_PANEL_KEY, filesPanel ? 'closed' : 'open');
+      setFilesPanel(!filesPanel);
+    } else {
+      setMobileFiles(!mobileFiles);
+    }
+  };
+  // A one-file room switches code like a single-file coding site: each language keeps its own code
+  // in the room (D39). In a project with several files, the open file only changes its extension.
+  const changeLanguage = (next: Language) => {
+    if (!active) return;
+    try {
+      if (project.files.length === 1) switchLanguage(conn.doc, active.id, next);
+      else renameEntry(conn.doc, active.id, withLanguageExtension(active.name, next));
+    } catch (err) {
+      toast(err instanceof ProjectError ? err.message : 'Could not change the language.', {
+        tone: 'danger',
+      });
+    }
+  };
+  const upload = useCallback(
+    (parentId: string | null, files: File[]) => {
+      void importFiles(
+        conn.doc,
+        parentId,
+        files.map((f) => ({ path: uploadPath(f), size: f.size, text: () => f.text() })),
+      ).then(({ added, replaced, skipped }) => {
+        const count = added + replaced;
+        const skippedNote =
+          skipped.length > 0
+            ? `Skipped ${String(skipped.length)}: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? '…' : ''}`
+            : undefined;
+        if (count === 0) {
+          toast('No files were added', { tone: 'danger', description: skippedNote });
+          return;
+        }
+        toast(`Added ${String(count)} ${count === 1 ? 'file' : 'files'}`, {
+          tone: 'success',
+          description: skippedNote,
+        });
+      });
+    },
+    [conn],
+  );
+
+  // Others see which file each person has open (dots in the file tree).
+  useEffect(() => {
+    conn.provider.awareness.setLocalStateField('file', activeId);
+  }, [conn, activeId]);
 
   // Code execution: history (kept live by pushed events), input and the Run action.
   const executions = useExecutions(room.id);
@@ -165,11 +311,31 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const { mutate: startRun, isPending: runPending } = runCode;
   const run = useCallback(() => {
     if (readOnly || runPending) return;
+    const language = runTarget ? languageForPath(runTarget.name) : null;
+    if (!runTarget || !language) {
+      toast('There is nothing to run', {
+        description: 'Create a .py, .js or .cpp file, then run it.',
+      });
+      return;
+    }
+    // The whole project goes with the run, so imports and includes between files work.
+    const files = snapshotFiles(conn.doc, project);
+    const layout = projectLayoutError(files.map((f) => f.path));
+    if (layout) {
+      toast(layout, { tone: 'danger' });
+      return;
+    }
     setSelectedRun(null);
     setMobileTab('console');
     consolePanel.current?.expand();
     startRun(
-      { language, source: text.toJSON(), stdin },
+      {
+        language,
+        entry: runTarget.path,
+        source: files.find((f) => f.path === runTarget.path)?.content ?? '',
+        files: files.filter((f) => f.path !== runTarget.path),
+        stdin,
+      },
       {
         onError: (err) => {
           toast(err instanceof ApiError ? err.message : 'Could not start the run. Try again.', {
@@ -178,7 +344,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         },
       },
     );
-  }, [readOnly, runPending, startRun, language, text, stdin]);
+  }, [readOnly, runPending, runTarget, conn, project, startRun, stdin]);
   useHotkeys([{ key: 'enter', mod: true, whileTyping: true, handler: run }]);
 
   // Announce ourselves; the server replaces this with the verified identity.
@@ -230,21 +396,31 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
     }
   }, [lastEvent, qc, room.id, me.id]);
 
-  useEffect(() => {
-    document.title = `${room.name} · SyncLab`;
-  }, [room.name]);
+  useDocumentTitle(room.name);
 
   // Offer this room's actions in the command palette while the room is open.
   const setContextActions = useUi((s) => s.setContextActions);
   useEffect(() => {
     const I = { size: 16, strokeWidth: 1.5 } as const;
     setContextActions([
+      ...(active
+        ? [
+            {
+              id: 'download',
+              label: `Download ${active.name}`,
+              icon: <Download {...I} />,
+              run: () => {
+                downloadFile(conn.doc, active);
+              },
+            },
+          ]
+        : []),
       {
-        id: 'download',
-        label: 'Download code',
-        icon: <Download {...I} />,
+        id: 'download-project',
+        label: 'Download project (.zip)',
+        icon: <FolderDown {...I} />,
         run: () => {
-          download(text.toJSON(), language);
+          downloadProject(conn.doc, project, room.name);
         },
       },
       {
@@ -271,7 +447,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
     return () => {
       setContextActions([]);
     };
-  }, [setContextActions, text, language, room.role]);
+  }, [setContextActions, conn, active, project, room.name, room.role]);
 
   const applyView = (v: View) => {
     setView(v);
@@ -294,16 +470,74 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
     avatarColor: p.color,
   }));
   const editor = (
-    <Suspense fallback={<PaneSpinner label="Loading editor" />}>
-      <CodeEditor
-        text={text}
-        awareness={conn.provider.awareness}
-        language={language}
-        readOnly={readOnly}
-        prefs={prefs}
-        onRun={run}
-      />
-    </Suspense>
+    <div className="relative flex h-full min-h-0 flex-col">
+      <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-separator pl-1.5 pr-3">
+        <IconButton
+          size="sm"
+          label={showFiles ? 'Hide files' : 'Show files'}
+          active={showFiles}
+          onClick={toggleFiles}
+        >
+          <PanelLeft size={16} strokeWidth={1.5} />
+        </IconButton>
+        <span
+          className="min-w-0 truncate font-mono text-xs text-fg-secondary"
+          title={active?.path}
+          data-testid="open-file-path"
+        >
+          {active ? active.path.split('/').join(' / ') : 'No file open'}
+        </span>
+        {runTarget && active && runTarget.id !== active.id && !readOnly && (
+          <span className="ml-auto shrink-0 truncate text-2xs text-fg-tertiary">
+            Run uses {runTarget.path}
+          </span>
+        )}
+      </div>
+      <div className="relative flex min-h-0 flex-1">
+        {showFiles && (
+          <div
+            className={
+              desktop
+                ? 'w-52 shrink-0 border-r border-separator'
+                : 'absolute inset-0 z-10 border-r border-separator shadow-2'
+            }
+          >
+            <FileExplorer
+              doc={conn.doc}
+              project={project}
+              activeId={activeId}
+              readOnly={readOnly}
+              viewers={viewers}
+              onOpen={openFile}
+              onUpload={upload}
+              onDownload={() => {
+                downloadProject(conn.doc, project, room.name);
+              }}
+            />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          {text && active ? (
+            <Suspense fallback={<PaneSpinner label="Loading editor" />}>
+              <CodeEditor
+                text={text}
+                awareness={conn.provider.awareness}
+                language={monacoLanguageFor(active.name)}
+                readOnly={readOnly}
+                prefs={prefs}
+                onRun={run}
+              />
+            </Suspense>
+          ) : (
+            <p className="p-4 text-sm text-fg-secondary">
+              {project.files.length === 0
+                ? 'This project has no files. Create one in the file panel.'
+                : 'Open a file from the file panel.'}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
   );
   const consolePane = (
     <ConsolePane
@@ -365,30 +599,35 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
               icon={<Play size={14} strokeWidth={2} />}
               loading={runPending || myRunActive}
               onClick={run}
-              title={`Run (${MOD}+Enter)`}
+              title={runTarget ? `Run ${runTarget.path} (${MOD}+Enter)` : `Run (${MOD}+Enter)`}
             >
               Run
             </Button>
           )}
-          <Select<Language>
-            label="Language"
-            size="sm"
-            value={language}
-            disabled={readOnly}
-            onChange={setLanguage}
-            options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
-          />
+          {/* The open file's language; changing it changes the file's extension. */}
+          {activeLanguage && (
+            <Select<Language>
+              label="Language"
+              size="sm"
+              value={activeLanguage}
+              disabled={readOnly}
+              onChange={changeLanguage}
+              options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
+            />
+          )}
           {/* On phones the header keeps room for the title; Download is in the command palette. */}
-          <span className="hidden sm:inline-flex">
-            <IconButton
-              label="Download code"
-              onClick={() => {
-                download(text.toJSON(), language);
-              }}
-            >
-              <Download size={16} strokeWidth={1.5} />
-            </IconButton>
-          </span>
+          {active && (
+            <span className="hidden sm:inline-flex">
+              <IconButton
+                label={`Download ${active.name}`}
+                onClick={() => {
+                  downloadFile(conn.doc, active);
+                }}
+              >
+                <Download size={16} strokeWidth={1.5} />
+              </IconButton>
+            </span>
+          )}
           <IconButton
             label="Members"
             onClick={() => {
@@ -537,6 +776,16 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   );
 }
 
+/** While the room loads, the tab already names it (or says it is opening). */
+function OpeningRoom({ name }: { name: string | undefined }) {
+  useDocumentTitle(name ?? 'Opening room');
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-canvas text-fg-secondary">
+      <Spinner size={20} label="Opening room" />
+    </div>
+  );
+}
+
 /** /rooms/:id: membership check, then the collaborative workspace. */
 export default function RoomPage() {
   const { id = '' } = useParams();
@@ -552,12 +801,6 @@ export default function RoomPage() {
     if (room.error instanceof ApiError && room.error.status === 403) return <ForbiddenRoom />;
     return <RoomGone />;
   }
-  if (room.isPending || !me || !conn) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-canvas text-fg-secondary">
-        <Spinner size={20} label="Opening room" />
-      </div>
-    );
-  }
+  if (room.isPending || !me || !conn) return <OpeningRoom name={room.data?.name} />;
   return <Workspace room={room.data} me={me} conn={conn} />;
 }

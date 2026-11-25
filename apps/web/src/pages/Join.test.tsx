@@ -122,3 +122,23 @@ describe('Join page', () => {
     expect(await screen.findByText('This room is full.')).toBeTruthy();
   });
 });
+
+describe('Join page title', () => {
+  it('says Join a room while checking, then names the room', async () => {
+    document.title = 'Rooms · SyncLab';
+    fetchMock.mockResolvedValueOnce(json(200, preview()));
+    renderJoin();
+    expect(document.title).toBe('Join a room · SyncLab');
+    await screen.findByText('Join “Graphs”');
+    expect(document.title).toBe('Join Graphs · SyncLab');
+  });
+
+  it('names the tab after the invalid-invite page', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(404, { error: { code: 'invite_not_found', message: 'Not found.' } }),
+    );
+    renderJoin();
+    await screen.findByText('This invite link does not work');
+    expect(document.title).toBe('This invite link does not work · SyncLab');
+  });
+});

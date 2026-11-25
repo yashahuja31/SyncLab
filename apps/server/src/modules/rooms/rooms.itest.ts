@@ -38,6 +38,9 @@ describe('room lifecycle', () => {
     Y.applyUpdate(doc, snapshot.state);
     expect(doc.getText('monaco').toJSON()).toBe(STARTER_TEMPLATES.python);
     expect(doc.getMap('meta').get('language')).toBe('python');
+    expect(doc.getMap('files').toJSON()).toEqual({
+      main: { kind: 'file', name: 'main.py', parentId: null },
+    });
   });
 
   it('lists only rooms I belong to, most recently active first', async () => {

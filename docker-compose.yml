@@ -112,25 +112,66 @@ services:
         condition: service_completed_successfully
       runtime-javascript:
         condition: service_completed_successfully
+      runtime-java:
+        condition: service_completed_successfully
+      runtime-go:
+        condition: service_completed_successfully
+      runtime-rust:
+        condition: service_completed_successfully
+      runtime-csharp:
+        condition: service_completed_successfully
+      runtime-php:
+        condition: service_completed_successfully
     networks: [backend, docker]
 
   # Sandbox runtime images (D37). These services exist so `docker compose up --build` builds the
   # images; each container exits at once without a network. The worker starts sandboxes from them.
   runtime-cpp:
     build: { context: runtimes, dockerfile: cpp/Dockerfile }
-    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-cpp:${SANDBOX_IMAGE_TAG:-1.0.0}
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-cpp:${SANDBOX_IMAGE_TAG:-1.1.0}
     entrypoint: ['true']
     network_mode: none
     restart: 'no'
   runtime-python:
     build: { context: runtimes, dockerfile: python/Dockerfile }
-    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-python:${SANDBOX_IMAGE_TAG:-1.0.0}
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-python:${SANDBOX_IMAGE_TAG:-1.1.0}
     entrypoint: ['true']
     network_mode: none
     restart: 'no'
   runtime-javascript:
     build: { context: runtimes, dockerfile: javascript/Dockerfile }
-    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-javascript:${SANDBOX_IMAGE_TAG:-1.0.0}
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-javascript:${SANDBOX_IMAGE_TAG:-1.1.0}
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
+
+  runtime-java:
+    build: { context: runtimes, dockerfile: java/Dockerfile }
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-java:${SANDBOX_IMAGE_TAG:-1.1.0}
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
+  runtime-go:
+    build: { context: runtimes, dockerfile: go/Dockerfile }
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-go:${SANDBOX_IMAGE_TAG:-1.1.0}
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
+  runtime-rust:
+    build: { context: runtimes, dockerfile: rust/Dockerfile }
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-rust:${SANDBOX_IMAGE_TAG:-1.1.0}
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
+  runtime-csharp:
+    build: { context: runtimes, dockerfile: csharp/Dockerfile }
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-csharp:${SANDBOX_IMAGE_TAG:-1.1.0}
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
+  runtime-php:
+    build: { context: runtimes, dockerfile: php/Dockerfile }
+    image: ${SANDBOX_IMAGE_PREFIX:-synclab-runtime}-php:${SANDBOX_IMAGE_TAG:-1.1.0}
     entrypoint: ['true']
     network_mode: none
     restart: 'no'

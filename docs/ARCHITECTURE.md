@@ -1,6 +1,6 @@
 # Architecture
 
-SyncLab is a self-hosted, room-based workspace: a shared code editor (Monaco bound to a Yjs CRDT), a shared vector whiteboard, and a sandboxed runner for C++, Python and JavaScript. Everything runs from one `docker compose up` with no runtime dependency on external networks.
+SyncLab is a self-hosted, room-based workspace: a shared code editor (Monaco bound to a Yjs CRDT), a shared vector whiteboard, and a sandboxed runner for ten languages (Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust and PHP). Everything runs from one `docker compose up` with no runtime dependency on external networks.
 
 ## System overview
 
@@ -86,13 +86,15 @@ erDiagram
 
 ### Yjs document per room
 
-| Name      | Type                  | Contents                                                                              |
-| --------- | --------------------- | ------------------------------------------------------------------------------------- |
-| `monaco`  | `Y.Text`              | The shared source file                                                                |
-| `shapes`  | `Y.Map<shape>`        | Whiteboard shapes keyed by `shp_xxxx` id, validated against the shared schema on read |
-| `zorder`  | `Y.Array<string>`     | Shape ids from back to front                                                          |
-| `meta`    | `Y.Map`               | Shared `language` (addition to the original report)                                   |
-| awareness | y-protocols awareness | name, color, editor cursor/selection, whiteboard pointer                              |
+| Name       | Type                  | Contents                                                                              |
+| ---------- | --------------------- | ------------------------------------------------------------------------------------- |
+| `monaco`   | `Y.Text`              | Text of the project file with id `main` (the original single file, D38)               |
+| `files`    | `Y.Map<entry>`        | Project tree: `{ kind: file or folder, name, parentId }` keyed by entry id (D38)      |
+| `contents` | `Y.Map<Y.Text>`       | Text of every other project file, keyed by file id                                    |
+| `shapes`   | `Y.Map<shape>`        | Whiteboard shapes keyed by `shp_xxxx` id, validated against the shared schema on read |
+| `zorder`   | `Y.Array<string>`     | Shape ids from back to front                                                          |
+| `meta`     | `Y.Map`               | `language` chosen at creation, `project` once the tree exists                         |
+| awareness  | y-protocols awareness | name, color, open file, editor cursor/selection, whiteboard pointer                   |
 
 ## Request and connection flows
 
@@ -126,7 +128,7 @@ sequenceDiagram
   participant W as Worker
   participant D as Docker via proxy
   participant E as Room events channel
-  U->>API: POST /api/rooms/:id/execute (language, source, stdin)
+  U->>API: POST /api/rooms/:id/execute (language, entry, source, files, stdin)
   API->>API: validate token, membership, role, language, size, rate limits
   API->>R: enqueue job
   API-->>U: 202 {jobId}
@@ -146,7 +148,7 @@ How it is built (Phase 7):
 - **Worker** (`apps/worker`). A BullMQ `Worker` with `lockDuration` longer than the longest job and `maxStalledCount: 0`, so a job whose worker died is failed, never run twice (D35). It talks to Docker only through `docker-socket-proxy` (`DOCKER_HOST=tcp://docker-proxy:2375`, containers and images API only). An orphan reaper removes `synclab=sandbox` containers older than the longest job, at start-up and every `REAPER_INTERVAL_MS`.
 - **Sandbox** (`apps/worker/src/sandbox`). One fresh container per step from a pinned runtime image (`runtimes/`, D37): no network, read-only root, all capabilities dropped, `no-new-privileges`, user 65534, memory without swap, 0.5 CPU, 64 processes, `nofile` 256, a size-limited tmpfs `/tmp` mounted with `exec`, and no container logs. The source and stdin arrive as a tar archive on stdin and are unpacked by the image's runner (D32). C++ is compiled in a separate container with its own limits and the binary is passed to a second container (D33). The worker enforces the wall-clock timeout and the output cap itself and always removes the container.
 - **Outcomes** (`outcome.ts`, D36): success, compile error, runtime error, time limit, memory limit, output limit, rejected, plus internal error for platform failures.
-- **Console** (`apps/web/src/room/console`). The Run button and Cmd/Ctrl+Enter post the shared document's text, language and the console's stdin. Results arrive on the event channel (`RoomConnection.onEvent`) and are merged into the cached history, so every member sees each run as it is queued, starts and finishes.
+- **Console** (`apps/web/src/room/console`). The Run button and Cmd/Ctrl+Enter post the entry file (the open file, or the last program that was open), the rest of the project and the console's stdin; the worker unpacks the project into `/tmp/job/src` so imports and includes work (D38). Results arrive on the event channel (`RoomConnection.onEvent`) and are merged into the cached history, so every member sees each run as it is queued, starts and finishes.
 
 ## Real-time sync server
 
@@ -184,6 +186,8 @@ Code lives in `apps/web/src/room/`.
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `room-connection.ts`            | One per open room. Owns the `Y.Doc`, the y-websocket provider (its built-in reconnect is disabled) and the `/events` socket. Every connect and reconnect fetches a fresh single-use ticket, with exponential backoff from 0.5 s to 15 s. Close codes map to states: 4403 means removed, 4404 means room deleted. It follows online/offline events, and "Retry now" skips the backoff. |
 | `editor/CodeEditor.tsx`         | Monaco (lazy chunk, workers bundled by Vite) bound to `Y.Text` through y-monaco. Uses the `synclab-light`/`synclab-dark` themes built from tokens and the user's editor preferences, and is read-only for viewers.                                                                                                                                                                    |
+| `files/project.ts`              | The project tree (D38): reads and validates `files`, builds paths, and creates, renames, moves and deletes entries with clear errors for clashing or invalid names. `useProject` re-reads only when the tree changes, not on every keystroke.                                                                                                                                         |
+| `files/FileExplorer.tsx`        | The file panel: tree with folders first, new file and folder, rename (F2), delete with confirmation (Delete), drag and drop to move or to upload from the computer, upload files or a folder, download the project as a ZIP, and dots for who has each file open. Read-only for viewers.                                                                                              |
 | `editor/presence-styles.ts`     | Generates CSS for remote carets and selections (presence color plus a name flag). Names are escaped for CSS strings.                                                                                                                                                                                                                                                                  |
 | `whiteboard/model.ts`           | Shape operations on `shapes` (Y.Map) and `zorder` (Y.Array). Every local write uses one origin, so the per-user `Y.UndoManager` never undoes someone else's change. Reads validate each shape against the shared schema and skip invalid or unknown entries.                                                                                                                          |
 | `whiteboard/geometry.ts`        | Bounds, hit testing (topmost shape wins; outline vs. filled), resize handles, zoom anchored at the pointer, path simplification.                                                                                                                                                                                                                                                      |

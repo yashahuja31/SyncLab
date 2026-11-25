@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EXECUTION_QUEUE,
   type Execution,
@@ -5,7 +6,7 @@ import {
   type RoomDetail,
   type RoomEvent,
 } from '@synclab/shared';
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   auth,
@@ -190,6 +191,8 @@ describe('POST /api/rooms/:id/execute', () => {
     // Once the runs finish, the slots are released.
     const watcher = await events(owner);
     startWorker(() => Promise.resolve(success));
+    // Exactly two results: a run that finishes before its "running" notice is handled must still be
+    // announced once (it used to be announced twice, which made this wait time out).
     await waitFor(
       () => executionEvents(watcher).filter((e) => e.status === 'success').length === 2,
       5000,
@@ -217,5 +220,165 @@ describe('POST /api/rooms/:id/execute', () => {
       3000,
       'the slot to be released',
     );
+  });
+});
+
+describe('project runs', () => {
+  const getRun = async (jobId: string) =>
+    (
+      await ctx.app.inject({
+        method: 'GET',
+        url: `/api/executions/${jobId}`,
+        headers: auth(owner),
+      })
+    ).json<Execution>();
+
+  it('hands the entry file and the rest of the project to the worker', async () => {
+    const seen: unknown[] = [];
+    startWorker((data) => {
+      seen.push(data);
+      return Promise.resolve(success);
+    });
+    const res = await run(editor, {
+      language: 'python',
+      entry: 'app/main.py',
+      source: 'import u',
+      files: [{ path: 'lib/u.py', content: 'x = 1' }],
+    });
+    expect(res.statusCode).toBe(202);
+    const { jobId } = res.json<{ jobId: string }>();
+    await waitFor(async () => (await getRun(jobId)).status === 'success');
+    expect(seen[0]).toMatchObject({
+      language: 'python',
+      entry: 'app/main.py',
+      source: 'import u',
+      files: [{ path: 'lib/u.py', content: 'x = 1' }],
+    });
+    expect((await getRun(jobId)).entry).toBe('app/main.py');
+  });
+
+  it('names the default entry file for single-file runs', async () => {
+    const res = await run(editor, { language: 'javascript', source: 'console.log(1)' });
+    expect(res.statusCode).toBe(202);
+    expect((await getRun(res.json<{ jobId: string }>().jobId)).entry).toBe('main.js');
+  });
+
+  it('refuses unsafe or clashing paths, a mismatched entry and projects over the size limit', async () => {
+    const escape = await run(editor, {
+      language: 'python',
+      source: 'print(1)',
+      files: [{ path: '../evil.py', content: '' }],
+    });
+    expect(escape.statusCode).toBe(400);
+
+    const clash = await run(editor, {
+      language: 'python',
+      source: 'print(1)',
+      files: [{ path: 'main.py', content: '' }],
+    });
+    expect(clash.statusCode).toBe(400);
+    expect(clash.body).toContain('Two files have the path main.py');
+
+    const folderClash = await run(editor, {
+      language: 'python',
+      entry: 'a/main.py',
+      source: 'print(1)',
+      files: [{ path: 'a', content: '' }],
+    });
+    expect(folderClash.statusCode).toBe(400);
+
+    const wrongEntry = await run(editor, { language: 'python', entry: 'main.js', source: '1' });
+    expect(wrongEntry.statusCode).toBe(400);
+    expect(wrongEntry.body).toContain('main.js is not a Python file');
+
+    // MAX_SOURCE_BYTES is 64 here: each file fits, the project does not.
+    const big = await run(editor, {
+      language: 'python',
+      source: 'x'.repeat(40),
+      files: [{ path: 'b.py', content: 'y'.repeat(40) }],
+    });
+    expect(big.statusCode).toBe(400);
+    const { error } = big.json<{ error: { code: string; message: string } }>();
+    expect(error.code).toBe('source_too_large');
+    expect(error.message).toContain('The project is larger than');
+  });
+
+  it('answers bad project paths with validation_failed, naming the field', async () => {
+    const cases: [object, string][] = [
+      [{ language: 'python', entry: '../main.py', source: 'print(1)' }, 'entry'],
+      [{ language: 'python', entry: '/main.py', source: 'print(1)' }, 'entry'],
+      [
+        { language: 'python', source: 'print(1)', files: [{ path: 'a/../b.py', content: '' }] },
+        'files.0.path',
+      ],
+      [
+        { language: 'python', source: 'print(1)', files: [{ path: '.env', content: '' }] },
+        'files.0.path',
+      ],
+      [
+        {
+          language: 'python',
+          source: 'print(1)',
+          files: Array.from({ length: 201 }, (_, i) => ({ path: `f${String(i)}.py`, content: '' })),
+        },
+        'files',
+      ],
+    ];
+    for (const [payload, field] of cases) {
+      const res = await run(editor, payload);
+      expect(res.statusCode, JSON.stringify(payload).slice(0, 80)).toBe(400);
+      const { error } = res.json<{
+        error: { code: string; details?: { path: string; message: string }[] };
+      }>();
+      expect(error.code).toBe('validation_failed');
+      expect(error.details?.map((d) => d.path)).toContain(field);
+    }
+  });
+
+  it('lists the entry file of each run in the room history', async () => {
+    const res = await run(editor, {
+      language: 'javascript',
+      entry: 'src/app.js',
+      source: 'console.log(1)',
+    });
+    expect(res.statusCode).toBe(202);
+    const list = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/rooms/${room.id}/executions`,
+      headers: auth(viewer),
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json<Execution[]>()[0]).toMatchObject({
+      jobId: res.json<{ jobId: string }>().jobId,
+      entry: 'src/app.js',
+    });
+  });
+
+  it('serves runs queued before projects existed with the default entry file', async () => {
+    const queue = new Queue(EXECUTION_QUEUE, {
+      connection: { url: ctx.config.redisUrl, maxRetriesPerRequest: null },
+    });
+    try {
+      // The job data of the previous release: no entry and no files.
+      const jobId = randomUUID();
+      await queue.add(
+        'run',
+        {
+          roomId: room.id,
+          userId: owner.user.id,
+          userName: owner.user.displayName,
+          userColor: owner.user.avatarColor,
+          language: 'cpp',
+          source: 'int main() {}',
+          stdin: '',
+        },
+        { jobId },
+      );
+      const got = await getRun(jobId);
+      expect(got).toMatchObject({ jobId, language: 'cpp', entry: 'main.cpp', status: 'queued' });
+    } finally {
+      await queue.obliterate({ force: true });
+      await queue.close();
+    }
   });
 });

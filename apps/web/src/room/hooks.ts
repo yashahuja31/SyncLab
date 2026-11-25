@@ -1,8 +1,6 @@
-import type { Language, Role } from '@synclab/shared';
-import { LANGUAGES } from '@synclab/shared';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Role } from '@synclab/shared';
+import { useEffect, useState } from 'react';
 import type { Awareness } from 'y-protocols/awareness';
-import type * as Y from 'yjs';
 import { useStore } from 'zustand';
 import type { PresenceUser } from './editor/presence-styles';
 import { RoomConnection, type RoomConnectionState } from './room-connection';
@@ -49,33 +47,6 @@ export function useConnectionState<T>(
   return useStore((conn?.store ?? idleStore) as RoomConnection['store'], select);
 }
 
-function isLanguage(v: unknown): v is Language {
-  return typeof v === 'string' && (LANGUAGES as readonly string[]).includes(v);
-}
-
-/** The room's shared language, stored in the `meta` map so every member sees the same mode. */
-export function useSharedLanguage(
-  doc: Y.Doc | null,
-  fallback: Language = 'python',
-): [Language, (l: Language) => void] {
-  const subscribe = (cb: () => void) => {
-    if (!doc) return () => undefined;
-    const meta = doc.getMap('meta');
-    meta.observe(cb);
-    return () => {
-      meta.unobserve(cb);
-    };
-  };
-  const value = useSyncExternalStore(subscribe, () => {
-    const v = doc?.getMap('meta').get('language');
-    return isLanguage(v) ? v : fallback;
-  });
-  const set = (l: Language) => {
-    doc?.getMap('meta').set('language', l);
-  };
-  return [value, set];
-}
-
 export type PresentUser = PresenceUser & { clientIds: number[]; self: boolean };
 
 /** People currently in the room, one entry per user even with several tabs open. */
@@ -105,4 +76,32 @@ export function usePresence(awareness: Awareness | null, selfId: string): Presen
     };
   }, [awareness, selfId]);
   return users;
+}
+
+/** Which project file each other person has open, from the `file` field of their awareness state. */
+export function useFileViewers(
+  awareness: Awareness | null,
+  selfId: string,
+): Map<string, PresenceUser[]> {
+  const [viewers, setViewers] = useState<Map<string, PresenceUser[]>>(() => new Map());
+  useEffect(() => {
+    if (!awareness) return;
+    const compute = () => {
+      const byFile = new Map<string, PresenceUser[]>();
+      for (const state of awareness.getStates().values()) {
+        const { user, file } = state as { user?: PresenceUser; file?: unknown };
+        if (!user?.id || user.id === selfId || typeof file !== 'string') continue;
+        const list = byFile.get(file) ?? [];
+        if (!list.some((u) => u.id === user.id)) list.push(user);
+        byFile.set(file, list);
+      }
+      setViewers(byFile);
+    };
+    compute();
+    awareness.on('change', compute);
+    return () => {
+      awareness.off('change', compute);
+    };
+  }, [awareness, selfId]);
+  return viewers;
 }

@@ -1,6 +1,6 @@
 # SyncLab
 
-A self-hosted collaborative development environment: co-edit code in real time, sketch on a shared whiteboard, and run C++, Python or JavaScript in isolated sandbox containers, with everyone in the room seeing the output.
+A self-hosted collaborative development environment: co-edit code in real time, sketch on a shared whiteboard, and run Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust or PHP in isolated sandbox containers, with everyone in the room seeing the output.
 
 > Work in progress. See [docs/PROGRESS.md](docs/PROGRESS.md) for the current phase.
 

@@ -9,6 +9,7 @@ const run = (jobId: string, over: Partial<Execution> = {}): Execution => ({
   jobId,
   roomId: '00000000-0000-4000-8000-0000000000aa',
   language: 'python',
+  entry: 'main.py',
   status: 'success',
   ranBy: { id: SELF, displayName: 'Ada Lovelace', avatarColor: 1 },
   exitCode: 0,
@@ -55,18 +56,18 @@ describe('ConsolePane', () => {
     expect(screen.getByText(/Nothing has run in this room yet/)).toBeTruthy();
   });
 
-  it('shows the latest result with who ran it, the language and the time taken', () => {
+  it('shows the latest result with who ran it, the file and the time taken', () => {
     const grace = { id: 'other', displayName: 'Grace Hopper', avatarColor: 2 };
     renderConsole([run('b', { ranBy: grace }), run('a', { stdout: 'older\n' })]);
     expect(screen.getByText('Success')).toBeTruthy();
-    expect(screen.getByText(/Grace Hopper · Python · 42 ms/)).toBeTruthy();
+    expect(screen.getByText(/Grace Hopper · main.py · 42 ms/)).toBeTruthy();
     expect(screen.getByText('hello')).toBeTruthy();
     expect(screen.queryByText('older')).toBeNull();
   });
 
   it('says "You" for your own runs', () => {
     renderConsole([run('a')]);
-    expect(screen.getByText(/^You · Python/)).toBeTruthy();
+    expect(screen.getByText(/^You · main.py/)).toBeTruthy();
   });
 
   it('shows the outcome message, stderr and truncation for failed runs', () => {

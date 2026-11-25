@@ -7,6 +7,7 @@ const run = (jobId: string, createdAt: string, over: Partial<Execution> = {}): E
   jobId,
   roomId: '00000000-0000-4000-8000-0000000000aa',
   language: 'python',
+  entry: 'main.py',
   status: 'queued',
   ranBy: { id: '00000000-0000-4000-8000-000000000001', displayName: 'Ada', avatarColor: 1 },
   exitCode: null,

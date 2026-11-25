@@ -9,7 +9,7 @@ const EnvSchema = z.object({
   DOCKER_HOST: z.string().default(''),
   SANDBOX_RUNTIME: z.enum(['runc', 'runsc']).default('runc'),
   SANDBOX_IMAGE_PREFIX: z.string().default('synclab-runtime'),
-  SANDBOX_IMAGE_TAG: z.string().default('1.0.0'),
+  SANDBOX_IMAGE_TAG: z.string().default('1.1.0'),
   WORKER_CONCURRENCY: int(2),
   EXECUTION_TIMEOUT_MS: int(10_000),
   COMPILE_TIMEOUT_MS: int(15_000),

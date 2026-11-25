@@ -330,6 +330,7 @@ export class SyncServer {
           this.deps.persistence,
           {
             maxShapes: this.deps.config.limits.maxShapesPerRoom,
+            maxFiles: this.deps.config.limits.maxFilesPerRoom,
             compactEveryUpdates: this.deps.config.yjs.compactEveryUpdates,
             compactDebounceMs: this.deps.config.yjs.compactDebounceMs,
           },

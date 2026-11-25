@@ -86,7 +86,7 @@ describe('room and user schemas', () => {
       language: 'python',
     });
     expect(CreateRoomRequestSchema.safeParse({ name: '   ' }).success).toBe(false);
-    expect(CreateRoomRequestSchema.safeParse({ name: 'x', language: 'rust' }).success).toBe(false);
+    expect(CreateRoomRequestSchema.safeParse({ name: 'x', language: 'cobol' }).success).toBe(false);
   });
 
   it('validates invite codes', () => {

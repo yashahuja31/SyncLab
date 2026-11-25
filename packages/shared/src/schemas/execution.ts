@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { LANGUAGES } from '../constants.js';
+import { LANGUAGE_LABELS, LANGUAGES } from '../constants.js';
+import {
+  MAX_RUN_FILES,
+  ProjectFileSchema,
+  ProjectPathSchema,
+  defaultEntry,
+  languageForPath,
+  projectLayoutError,
+} from '../project.js';
 
 /** BullMQ queue shared by the API (producer) and the worker (consumer). */
 export const EXECUTION_QUEUE = 'execution';
@@ -43,20 +51,40 @@ export function utf8Bytes(value: string): number {
 }
 
 /**
- * Body of `POST /api/rooms/:id/execute`. The byte limits are configurable on the server, which
+ * Body of `POST /api/rooms/:id/execute`. `source` is the file that runs (`entry`, by default
+ * `main.py`, `main.js` or `main.cpp`); `files` are the rest of the project, written next to it so
+ * imports, includes and data files work (D38). The byte limits are configurable on the server, which
  * checks them after parsing; the hard caps here only stop absurd payloads early.
  */
-export const ExecuteRequestSchema = z.object({
-  language: z.enum(LANGUAGES),
-  source: z
-    .string()
-    .min(1, 'There is no code to run.')
-    .max(1024 * 1024),
-  stdin: z
-    .string()
-    .max(1024 * 1024)
-    .default(''),
-});
+export const ExecuteRequestSchema = z
+  .object({
+    language: z.enum(LANGUAGES),
+    source: z
+      .string()
+      .min(1, 'There is no code to run.')
+      .max(1024 * 1024),
+    stdin: z
+      .string()
+      .max(1024 * 1024)
+      .default(''),
+    entry: ProjectPathSchema.optional(),
+    files: z
+      .array(ProjectFileSchema)
+      .max(MAX_RUN_FILES, `A run can include at most ${String(MAX_RUN_FILES)} files.`)
+      .default([]),
+  })
+  .superRefine((value, ctx) => {
+    const entry = value.entry ?? defaultEntry(value.language);
+    if (languageForPath(entry) !== value.language) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entry'],
+        message: `${entry} is not a ${LANGUAGE_LABELS[value.language]} file.`,
+      });
+    }
+    const layout = projectLayoutError([entry, ...value.files.map((f) => f.path)]);
+    if (layout) ctx.addIssue({ code: 'custom', path: ['files'], message: layout });
+  });
 export type ExecuteRequest = z.input<typeof ExecuteRequestSchema>;
 
 export const ExecuteResponseSchema = z.object({ jobId: z.string() });
@@ -88,6 +116,9 @@ export const ExecutionJobDataSchema = z.object({
   language: z.enum(LANGUAGES),
   source: z.string(),
   stdin: z.string(),
+  /** Path of `source` in the project; jobs queued before projects existed have none. */
+  entry: ProjectPathSchema.optional(),
+  files: z.array(ProjectFileSchema).max(MAX_RUN_FILES).default([]),
 });
 export type ExecutionJobData = z.infer<typeof ExecutionJobDataSchema>;
 
@@ -96,6 +127,8 @@ export const ExecutionSchema = z.object({
   jobId: z.string(),
   roomId: z.uuid(),
   language: z.enum(LANGUAGES),
+  /** The file that ran, e.g. `main.py` or `src/app.js`. */
+  entry: z.string(),
   status: z.enum(EXECUTION_STATUSES),
   ranBy: z.object({ id: z.uuid(), displayName: z.string(), avatarColor: z.number().int() }),
   exitCode: z.number().int().nullable(),

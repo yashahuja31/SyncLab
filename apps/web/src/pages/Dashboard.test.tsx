@@ -69,6 +69,7 @@ describe('Dashboard', () => {
     fetchMock.mockResolvedValueOnce(json(200, []));
     renderDashboard();
     expect(await screen.findByText('No rooms yet')).toBeTruthy();
+    expect(document.title).toBe('Rooms · SyncLab');
     expect(screen.getByText('0 rooms you can open')).toBeTruthy();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/rooms');
     expect((fetchMock.mock.calls[0]?.[1].headers as Record<string, string>).authorization).toBe(

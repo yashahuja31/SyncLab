@@ -174,6 +174,7 @@ describe('RoomConnection', () => {
       jobId: 'job-1',
       roomId: ROOM,
       language: 'python',
+      entry: 'main.py',
       status: 'queued',
       ranBy: { id: SELF, displayName: 'Ada', avatarColor: 1 },
       exitCode: null,

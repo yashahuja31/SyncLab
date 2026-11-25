@@ -31,6 +31,7 @@ import { Tabs } from '../components/ui/Tabs';
 import { PRESENCE_NAMES } from '../design/tokens';
 import { presenceVar } from '../lib/presence';
 import { clerkEnabled } from '../lib/clerk-env';
+import { useDocumentTitle } from '../lib/title';
 import { toast } from '../lib/toast';
 
 const ClerkSecuritySection = lazy(() => import('./settings/ClerkSecuritySection'));
@@ -469,6 +470,7 @@ function DeleteAccountSection() {
 }
 
 export default function Settings() {
+  useDocumentTitle('Settings');
   const [params, setParams] = useSearchParams();
   const user = useAuth((s) => s.user);
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'appearance';

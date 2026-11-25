@@ -43,6 +43,7 @@ import {
 } from '../../components/ui/Status';
 import { Switch } from '../../components/ui/Switch';
 import { Tabs } from '../../components/ui/Tabs';
+import { useDocumentTitle } from '../../lib/title';
 import { toast } from '../../lib/toast';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { presence, PRESENCE_NAMES, typeScale } from '../../design/tokens';
@@ -97,6 +98,7 @@ function Swatch({ name, value, note }: { name: string; value: string; note?: str
 }
 
 export default function ComponentGallery() {
+  useDocumentTitle('Components');
   const [lang, setLang] = useState<Language>('cpp');
   const [view, setView] = useState<'split' | 'editor' | 'board'>('split');
   const [tab, setTab] = useState<'output' | 'history'>('output');

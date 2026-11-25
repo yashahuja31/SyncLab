@@ -24,6 +24,7 @@ import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
 import { Banner, EmptyState, Skeleton, StatusChip, type Tone } from '../components/ui/Status';
 import { inviteLink } from '../lib/invite';
 import { absoluteTime, relativeTime } from '../lib/time';
+import { useDocumentTitle } from '../lib/title';
 import { toast } from '../lib/toast';
 
 const ROLE: Record<RoomSummary['role'], { label: string; tone: Tone }> = {
@@ -225,6 +226,7 @@ function RenameDialog({ room, onClose }: { room: RoomSummary | null; onClose: ()
 }
 
 export default function Dashboard() {
+  useDocumentTitle('Rooms');
   const { data: rooms, isPending, isError, error, refetch, isFetching } = useRooms();
   const [query, setQuery] = useState('');
   const [pending, setPending] = useState<Pending>(null);

@@ -1,6 +1,7 @@
 export * from './constants.js';
 export * from './events.js';
 export * from './password.js';
+export * from './project.js';
 export * from './roles.js';
 export * from './schemas/auth.js';
 export * from './schemas/common.js';

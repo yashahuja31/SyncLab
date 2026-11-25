@@ -7,7 +7,7 @@ import { useCreateRoom, useJoinRoom } from '../api/queries';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { Field, Input } from '../components/ui/Field';
-import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { Select } from '../components/ui/Select';
 import { Banner } from '../components/ui/Status';
 import { parseInviteInput } from '../lib/invite';
 import type { InvitePreview } from '@synclab/shared';
@@ -79,12 +79,12 @@ export function CreateRoomDialog({ open, onOpenChange }: DialogProps) {
           <span id="room-language-label" className="text-xs font-medium text-fg">
             Starting language
           </span>
-          <SegmentedControl<Language>
+          <Select<Language>
             label="Starting language"
             value={language}
             onChange={setLanguage}
-            segments={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
-            className="self-start"
+            options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
+            className="w-48 self-start"
           />
           <p className="text-xs text-fg-secondary">
             Sets the starter code. Anyone can switch it later.

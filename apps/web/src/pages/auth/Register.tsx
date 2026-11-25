@@ -8,6 +8,7 @@ import { Field, Input, PasswordInput } from '../../components/ui/Field';
 import { Spinner } from '../../components/ui/Spinner';
 import { Banner } from '../../components/ui/Status';
 import { safeNext } from '../../lib/redirect';
+import { useDocumentTitle } from '../../lib/title';
 import { clerkEnabled } from '../../lib/clerk-env';
 import { AuthLayout } from './AuthLayout';
 const ClerkSignUpPanel = lazy(() =>
@@ -21,6 +22,7 @@ const EMPTY: Form = { displayName: '', username: '', email: '', password: '' };
 const CODE_FIELD: Record<string, keyof Form> = { username_taken: 'username', email_taken: 'email' };
 
 export default function Register() {
+  useDocumentTitle('Create account');
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const next = safeNext(params.get('next'));

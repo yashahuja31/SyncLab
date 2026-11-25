@@ -183,6 +183,16 @@ Also fixed during the phase:
 
 Verified: typecheck, lint and format clean; 541/541 tests (52 files), coverage 87.8% statements (server 91.9%); `npm run test:sandbox` 6/6 with no containers left; Postman 99/99 assertions across 50 requests against the rebuilt Docker stack, including a Python program run through the socket proxy; screenshots recaptured (workspace with console, console history with a time-limit run).
 
+## Between phases 7 and 8: tab titles, project folders, ten languages (2026-11-25)
+
+Requested by the user after Phase 7.
+
+- Tab titles: every page sets its own title (`useDocumentTitle`), so the tab no longer keeps the landing title after sign-in or a room name after leaving it.
+- Project folders (D38): a room is a project with a shared tree of files and folders (create, rename, move by drag and drop, delete, upload files or a folder, download as ZIP, who-is-in-which-file dots). Run sends the whole project, so imports and includes between files work. Older rooms get the tree when the server loads them.
+- Ten languages (D39): Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust and PHP on eight runtime images (tag 1.1.0). In a one-file room, switching language keeps each language's code in the room and loads the template the first time.
+- Found by the new tests and fixed: the worker failed on some long paths the API accepted (path limit now 180); the file panel could create paths a run could not send; file text and drafts without a file were not bounded by the file cap; a run that finished before its "running" notice was handled had its result pushed twice (this made an integration test flaky).
+- Verified: typecheck, lint and format clean; 665/665 tests in 63 files for this commit (671/671 with the uncommitted Phase 8 work), coverage 90.8% lines, 79.3% branches; `npm run test:sandbox` 30/31 after the language change: the Python memory bomb ended at the 3 s time limit before reaching the memory limit, then passed 3/3 run alone (it is sensitive to machine load; an earlier run under memory pressure failed it the same way and also hung once in the C++ project test, which passed on rerun). Every language test passed (starter templates, compile errors, multi-file projects); Postman 111/111 assertions across 56 requests against the rebuilt stack.
+
 ## Resuming
 
 1. `npm install`

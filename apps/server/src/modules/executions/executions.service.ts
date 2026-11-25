@@ -4,6 +4,7 @@ import {
   ExecutionJobDataSchema,
   ExecutionOutcomeSchema,
   LANGUAGE_LABELS,
+  defaultEntry,
   utf8Bytes,
   type Execution,
   type ExecutionJobData,
@@ -69,7 +70,7 @@ export class ExecutionsService {
     this.events = new QueueEvents(EXECUTION_QUEUE, { connection });
     this.slotTtlMs = deps.config.execution.slotTtlSec * 1000;
     this.events.on('active', ({ jobId }) => {
-      void this.push(jobId);
+      void this.push(jobId, 'unfinished');
     });
     this.events.on('completed', ({ jobId }) => {
       void this.finish(jobId);
@@ -91,9 +92,16 @@ export class ExecutionsService {
     await this.deps.rooms.requireRole(roomId, userId, 'editor');
     const { limits } = this.deps.config;
     const stdin = input.stdin ?? '';
-    if (utf8Bytes(input.source) > limits.maxSourceBytes) {
+    const files = input.files ?? [];
+    const projectBytes = files.reduce(
+      (sum, f) => sum + utf8Bytes(f.content),
+      utf8Bytes(input.source),
+    );
+    if (projectBytes > limits.maxSourceBytes) {
       throw badRequest(
-        `The code is larger than ${String(Math.round(limits.maxSourceBytes / 1024))} KB.`,
+        files.length > 0
+          ? `The project is larger than ${String(Math.round(limits.maxSourceBytes / 1024))} KB.`
+          : `The code is larger than ${String(Math.round(limits.maxSourceBytes / 1024))} KB.`,
         'source_too_large',
       );
     }
@@ -140,6 +148,8 @@ export class ExecutionsService {
       language: input.language,
       source: input.source,
       stdin,
+      entry: input.entry ?? defaultEntry(input.language),
+      files,
     };
     const retention = { age: this.deps.config.execution.retentionSec };
     try {
@@ -189,9 +199,17 @@ export class ExecutionsService {
       .map((j) => this.toExecution(j));
   }
 
-  private async push(jobId: string): Promise<Job<ExecutionJobData> | null> {
+  /**
+   * Publish a job's current state to its room. For the `active` notice (`unfinished`), a job that
+   * has already finished is skipped: its `completed` or `failed` notice publishes the result, once.
+   */
+  private async push(
+    jobId: string,
+    when: 'always' | 'unfinished' = 'always',
+  ): Promise<Job<ExecutionJobData> | null> {
     const job = await Job.fromId<ExecutionJobData>(this.queue, jobId).catch(() => undefined);
     if (!job) return null;
+    if (when === 'unfinished' && job.finishedOn) return job;
     this.deps.broadcast(job.data.roomId, { type: 'execution', execution: this.toExecution(job) });
     return job;
   }
@@ -215,6 +233,7 @@ export class ExecutionsService {
       jobId: job.id ?? '',
       roomId: d.roomId,
       language: d.language,
+      entry: d.entry ?? defaultEntry(d.language),
       ranBy: { id: d.userId, displayName: d.userName, avatarColor: d.userColor },
       createdAt: new Date(job.timestamp).toISOString(),
     };

@@ -1,4 +1,4 @@
-import type { Language, Preferences } from '@synclab/shared';
+import type { Preferences } from '@synclab/shared';
 import { useEffect, useRef } from 'react';
 import { MonacoBinding } from 'y-monaco';
 import type { Awareness } from 'y-protocols/awareness';
@@ -7,16 +7,11 @@ import { useAppearance } from '../../theme/appearance';
 import { applyMonacoTheme, monaco } from './monaco-setup';
 import { remoteSelectionCss, type AwarenessEntry, type PresenceUser } from './presence-styles';
 
-const MONACO_LANGUAGE: Record<Language, string> = {
-  cpp: 'cpp',
-  python: 'python',
-  javascript: 'javascript',
-};
-
 type Props = {
   text: Y.Text;
   awareness: Awareness;
-  language: Language;
+  /** Monaco language id, e.g. `python` (see monacoLanguageFor). */
+  language: string;
   readOnly: boolean;
   prefs: Pick<Preferences, 'editorFontSize' | 'editorWordWrap' | 'editorMinimap' | 'editorTabSize'>;
   /** Called with the editor so the toolbar can focus it or read its value. */
@@ -58,7 +53,7 @@ export default function CodeEditor({
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const model = monaco.editor.createModel('', MONACO_LANGUAGE[language]);
+    const model = monaco.editor.createModel('', language);
     model.setEOL(monaco.editor.EndOfLineSequence.LF);
     const editor = monaco.editor.create(el, {
       model,
@@ -117,7 +112,7 @@ export default function CodeEditor({
 
   useEffect(() => {
     const model = editorRef.current?.getModel();
-    if (model) monaco.editor.setModelLanguage(model, MONACO_LANGUAGE[language]);
+    if (model) monaco.editor.setModelLanguage(model, language);
   }, [language]);
 
   useEffect(() => {
@@ -138,7 +133,9 @@ export default function CodeEditor({
       minimap: { enabled: prefs.editorMinimap, renderCharacters: false, scale: 1 },
     });
     editor.getModel()?.updateOptions({ tabSize: prefs.editorTabSize, insertSpaces: true });
+    // A different file gets a new editor, which needs these options too.
   }, [
+    text,
     readOnly,
     prefs.editorFontSize,
     prefs.editorWordWrap,

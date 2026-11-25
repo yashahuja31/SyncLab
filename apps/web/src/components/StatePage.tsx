@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../lib/title';
 import { Logo } from './brand/Logo';
 
 /**
@@ -21,6 +22,7 @@ export function StatePage({
   actions: ReactNode;
   withLogo?: boolean;
 }) {
+  useDocumentTitle(title);
   return (
     <main className="flex min-h-dvh flex-1 flex-col bg-canvas px-4 py-6 sm:px-8">
       {withLogo && (

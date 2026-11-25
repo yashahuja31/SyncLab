@@ -71,6 +71,15 @@ afterEach(() => {
 });
 
 describe('Login page', () => {
+  it('names the page in the browser tab', () => {
+    document.title = 'Old page · SyncLab';
+    renderAt('/login');
+    expect(document.title).toBe('Sign in · SyncLab');
+    cleanup();
+    renderAt('/register');
+    expect(document.title).toBe('Create account · SyncLab');
+  });
+
   it('shows inline errors for empty fields without calling the API', () => {
     renderAt('/login');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));

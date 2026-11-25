@@ -8,6 +8,7 @@ import { Field, Input, PasswordInput } from '../../components/ui/Field';
 import { Spinner } from '../../components/ui/Spinner';
 import { Banner } from '../../components/ui/Status';
 import { safeNext } from '../../lib/redirect';
+import { useDocumentTitle } from '../../lib/title';
 import { clerkEnabled } from '../../lib/clerk-env';
 import { AuthLayout } from './AuthLayout';
 const ClerkSignInPanel = lazy(() =>
@@ -20,6 +21,7 @@ const REASONS: Record<string, string> = {
 };
 
 export default function Login() {
+  useDocumentTitle('Sign in');
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const next = safeNext(params.get('next'));

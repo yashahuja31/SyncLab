@@ -35,6 +35,7 @@ const EnvSchema = z.object({
   MAX_ROOMS_PER_USER: int(DEFAULT_LIMITS.maxRoomsPerUser),
   MAX_YJS_UPDATE_BYTES: int(DEFAULT_LIMITS.maxYjsUpdateBytes),
   MAX_SHAPES_PER_ROOM: int(DEFAULT_LIMITS.maxShapesPerRoom),
+  MAX_FILES_PER_ROOM: int(DEFAULT_LIMITS.maxFilesPerRoom),
   MAX_CONNECTIONS_PER_USER: int(DEFAULT_LIMITS.maxConnectionsPerUser),
   MAX_SOURCE_BYTES: int(DEFAULT_LIMITS.maxSourceBytes),
   MAX_STDIN_BYTES: int(DEFAULT_LIMITS.maxStdinBytes),
@@ -65,6 +66,7 @@ export type Limits = {
   maxRoomsPerUser: number;
   maxYjsUpdateBytes: number;
   maxShapesPerRoom: number;
+  maxFilesPerRoom: number;
   maxConnectionsPerUser: number;
   maxSourceBytes: number;
   maxStdinBytes: number;
@@ -134,6 +136,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       maxRoomsPerUser: e.MAX_ROOMS_PER_USER,
       maxYjsUpdateBytes: e.MAX_YJS_UPDATE_BYTES,
       maxShapesPerRoom: e.MAX_SHAPES_PER_ROOM,
+      maxFilesPerRoom: e.MAX_FILES_PER_ROOM,
       maxConnectionsPerUser: e.MAX_CONNECTIONS_PER_USER,
       maxSourceBytes: e.MAX_SOURCE_BYTES,
       maxStdinBytes: e.MAX_STDIN_BYTES,

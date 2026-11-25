@@ -1,9 +1,4 @@
-import {
-  EXECUTION_STATUS_LABELS,
-  LANGUAGE_LABELS,
-  type Execution,
-  type ExecutionStatus,
-} from '@synclab/shared';
+import { EXECUTION_STATUS_LABELS, type Execution, type ExecutionStatus } from '@synclab/shared';
 import { useState } from 'react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Select } from '../../components/ui/Select';
@@ -35,7 +30,7 @@ function RunSummary({ run, selfId }: { run: Execution; selfId: string }) {
       </StatusChip>
       <Avatar user={run.ranBy} size={16} />
       <span className="truncate">
-        {who} · {LANGUAGE_LABELS[run.language]}
+        {who} · {run.entry}
         {run.durationMs !== null && ` · ${formatDuration(run.durationMs)}`} ·{' '}
         <time dateTime={run.createdAt}>{relativeTime(run.createdAt)}</time>
       </span>

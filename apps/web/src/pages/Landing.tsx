@@ -1,15 +1,15 @@
 import { ArrowRight } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { Logo } from '../components/brand/Logo';
 import { ThemeToggleButton } from '../components/theme/AppearanceControls';
 import { buttonClass } from '../components/ui/button-class';
+import { useDocumentTitle } from '../lib/title';
 
 const STEPS = [
   {
     title: 'Create a room',
-    text: 'Pick C++, Python or JavaScript. The room starts with a small program that already runs.',
+    text: 'Pick from ten languages, from Python and Java to Go and Rust. The room starts with a small program that already runs.',
   },
   {
     title: 'Share the link',
@@ -58,9 +58,7 @@ function Screenshot() {
 
 export default function Landing() {
   const authed = useAuth((s) => s.status === 'authenticated');
-  useEffect(() => {
-    document.title = 'SyncLab: code, sketch and run together';
-  }, []);
+  useDocumentTitle();
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-8">
@@ -107,7 +105,7 @@ export default function Landing() {
               )}
             </div>
             <p className="text-xs text-fg-secondary">
-              MIT licensed · Runs with one docker compose up · C++, Python, JavaScript
+              MIT licensed · Runs with one docker compose up · Ten languages
             </p>
           </div>
           <Screenshot />
