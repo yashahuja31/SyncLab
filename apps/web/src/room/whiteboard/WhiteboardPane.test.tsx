@@ -356,3 +356,61 @@ describe('WhiteboardPane selection and deletion', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 });
+
+describe('WhiteboardPane opening view', () => {
+  /** A ResizeObserver whose callbacks the test fires, with the container measuring 800 × 600. */
+  let resize: () => void = () => undefined;
+  class ManualResizeObserver {
+    constructor(private readonly cb: () => void) {}
+    observe() {
+      resize = () => {
+        act(() => {
+          this.cb();
+        });
+      };
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', ManualResizeObserver);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 800, height: 600 }),
+    );
+    // Entirely above the default view, which starts at world y = -40.
+    addShape(board(doc), rect('shp_above', 0, -200));
+  });
+
+  const clickAt = (canvas: HTMLCanvasElement, x: number, y: number) => {
+    fireEvent.pointerDown(canvas, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+  };
+
+  it('scrolls to a drawing outside the default view once the canvas has a size', () => {
+    const { canvas } = renderPane();
+    resize();
+    // Revealed view puts the drawing's top-left 40 px inside: client (90, 70) is world (50, -170).
+    clickAt(canvas, 90, 70);
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Zoom 100 percent/ })).toBeTruthy();
+  });
+
+  it('leaves the view alone when the user zoomed before the size was known', () => {
+    const { canvas } = renderPane();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    resize();
+    expect(screen.getByRole('button', { name: /^Zoom 125 percent/ })).toBeTruthy();
+    clickAt(canvas, 90, 70);
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('decides only once: later resizes do not move the view again', () => {
+    const { canvas } = renderPane();
+    resize();
+    addShape(board(doc), rect('shp_far', 0, -2000));
+    resize();
+    clickAt(canvas, 90, 70);
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+  });
+});
