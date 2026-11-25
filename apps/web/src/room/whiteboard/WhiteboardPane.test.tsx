@@ -6,7 +6,15 @@ import type { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { TooltipProvider } from '../../components/ui/Tooltip';
 import { addShape, board, readShapes } from './model';
+import type * as RenderModule from './render';
+import { renderScene, type Scene } from './render';
 import WhiteboardPane from './WhiteboardPane';
+
+// The real renderer needs a 2D canvas, which jsdom lacks; record what would be painted instead.
+vi.mock('./render', async (importOriginal) => ({
+  ...(await importOriginal<typeof RenderModule>()),
+  renderScene: vi.fn(),
+}));
 
 /**
  * jsdom has no 2D canvas (getContext returns null, so nothing is painted) and no ResizeObserver;
@@ -239,6 +247,53 @@ describe('WhiteboardPane text editing', () => {
     const ta = typeNewText(pane, canvas, '');
     key(ta, 'r');
     expect(pressed('Text')).toBe(true);
+  });
+
+  it('gives focus back to the board after Ctrl+Enter or Escape, so tool keys keep working', async () => {
+    const { pane, canvas } = renderPane();
+    const frame = () => act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    const ta = typeNewText(pane, canvas, 'Kept');
+    await frame();
+    expect(document.activeElement).toBe(ta);
+    key(ta, 'Enter', { ctrlKey: true });
+    expect(document.activeElement).toBe(pane);
+    const again = typeNewText(pane, canvas, 'Dropped');
+    await frame();
+    expect(document.activeElement).toBe(again);
+    key(again, 'Escape');
+    expect(document.activeElement).toBe(pane);
+  });
+
+  it('does not paint the text being edited, so it is not shown twice', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    const paint = vi.mocked(renderScene);
+    paint.mockClear();
+    const existing: TextShape = {
+      id: 'shp_text1',
+      type: 'text',
+      x: 100,
+      y: 100,
+      text: 'Once',
+      fontSize: 18,
+      stroke: 'ink',
+      strokeWidth: 1,
+      author: 'someone',
+    };
+    addShape(board(doc), existing);
+    const { canvas } = renderPane();
+    const frame = () => act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    const painted = () => (paint.mock.lastCall?.[1] as Scene).shapes.map((sh) => sh.id);
+    await frame();
+    expect(painted()).toEqual(['shp_text1']);
+    fireEvent.doubleClick(canvas, { clientX: 145, clientY: 150 });
+    await frame();
+    expect(textarea()?.value).toBe('Once');
+    expect(painted()).toEqual([]);
+    key(textarea() as HTMLTextAreaElement, 'Escape');
+    await frame();
+    expect(painted()).toEqual(['shp_text1']);
   });
 
   it('double-click edits existing text in place, and emptying it deletes the shape', () => {

@@ -69,6 +69,9 @@ import {
   TextIcon,
 } from './ToolIcons';
 
+/** Canvas text starts at the top of the line box; CSS adds (1.3 - 1) / 2 of the size above it. */
+const TEXT_HALF_LEADING = (1.3 - 1) / 2;
+
 type Tool = 'select' | 'hand' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text' | 'pen';
 type Props = { doc: Y.Doc; awareness: Awareness; readOnly: boolean; selfId: string };
 
@@ -166,6 +169,8 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
   const revealed = useRef(false);
   const selectionRef = useRef(selection);
   const draftRef = useRef<Shape | null>(null);
+  // Text shape open in the text box: not painted, so it does not show twice while editing.
+  const editingIdRef = useRef<string | null>(null);
   const interaction = useRef<Interaction>({ kind: 'idle' });
   const sizeRef = useRef({ w: 0, h: 0 });
   const frame = useRef(0);
@@ -210,7 +215,9 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
     renderScene(
       ctx,
       {
-        shapes: shapesRef.current,
+        shapes: editingIdRef.current
+          ? shapesRef.current.filter((s) => s.id !== editingIdRef.current)
+          : shapesRef.current,
         viewport: v,
         theme: themeRef.current,
         selection: selectionRef.current,
@@ -801,6 +808,12 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
   const editKey = textEdit
     ? `${textEdit.id ?? 'new'}:${String(textEdit.x)}:${String(textEdit.y)}`
     : null;
+  const editingId = textEdit?.id ?? null;
+  useEffect(() => {
+    editingIdRef.current = editingId;
+    invalidate();
+  }, [editingId, invalidate]);
+
   useEffect(() => {
     if (!editKey) return;
     const frame = requestAnimationFrame(() => {
@@ -883,9 +896,11 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
             if (e.key === 'Escape') {
               e.preventDefault();
               cancelText(textEdit);
+              container.current?.focus();
             } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               commitText(textEdit);
+              container.current?.focus();
             }
           }}
           maxLength={MAX_TEXT_LENGTH}
@@ -893,7 +908,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
           className="absolute resize-none overflow-hidden border-0 bg-transparent p-0 font-medium text-fg outline-none"
           style={{
             left: editing.left,
-            top: editing.top,
+            top: editing.top - TEXT_HALF_LEADING * editing.fontSize,
             fontSize: editing.fontSize,
             lineHeight: 1.3,
             minWidth: 120,
