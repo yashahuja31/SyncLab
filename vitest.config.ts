@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 const conditions = ['development', 'node'];
+// Set by scripts/test-sandbox.ts. A --project filter would also work, but it breaks coverage.
+const sandboxTests = process.env.SYNCLAB_SANDBOX_TESTS === '1';
 
 const nodeProject = (name: string, root: string, include: string[], extra: object = {}) => ({
   resolve: { conditions },
@@ -20,6 +22,16 @@ export default defineConfig({
         hookTimeout: 30_000,
       }),
       nodeProject('worker-unit', './apps/worker', ['src/**/*.test.ts']),
+      // Real containers: needs Docker and the runtime images. Only with `npm run test:sandbox`.
+      ...(sandboxTests
+        ? [
+            nodeProject('sandbox', './apps/worker', ['src/**/*.dtest.ts'], {
+              fileParallelism: false,
+              testTimeout: 120_000,
+              hookTimeout: 60_000,
+            }),
+          ]
+        : []),
       {
         resolve: { conditions: ['development', 'browser', 'module', 'import', 'default'] },
         test: {

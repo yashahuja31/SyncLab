@@ -22,6 +22,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:sandbox": "tsx scripts/test-sandbox.ts",
     "test:unit": "vitest run --project shared --project server-unit --project worker-unit --project web",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
@@ -29,7 +30,8 @@
     "test:api": "npx --yes newman@6.2.3 run postman/synclab.postman_collection.json -e postman/local.postman_environment.json --reporters cli,json --reporter-json-export test-results/newman.json",
     "icons": "tsx scripts/gen-icons.ts",
     "screenshots:dev": "tsx scripts/capture-dev-screenshots.ts",
-    "screenshots": "tsx scripts/capture-screenshots.ts"
+    "screenshots": "tsx scripts/capture-screenshots.ts",
+    "runtimes:build": "tsx scripts/build-runtimes.ts"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

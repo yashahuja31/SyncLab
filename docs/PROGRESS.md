@@ -4,26 +4,26 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 
 ## Status
 
-| Phase | Title                 | State                        |
-| ----- | --------------------- | ---------------------------- |
-| 0     | Foundation            | done                         |
-| 1     | Accounts and rooms    | done                         |
-| 2     | Sync server           | done                         |
-| 3     | Design foundations    | done                         |
-| 4     | App shell and screens | done                         |
-| 5     | Editor workspace      | done (visual review pending) |
-| 6     | Whiteboard            | done (visual review pending) |
-| 7     | Execution engine      | next                         |
-| 8     | Hardening             | pending                      |
-| 9     | Verification          | pending                      |
-| 10    | Release               | pending                      |
+| Phase | Title                 | State   |
+| ----- | --------------------- | ------- |
+| 0     | Foundation            | done    |
+| 1     | Accounts and rooms    | done    |
+| 2     | Sync server           | done    |
+| 3     | Design foundations    | done    |
+| 4     | App shell and screens | done    |
+| 5     | Editor workspace      | done    |
+| 6     | Whiteboard            | done    |
+| 7     | Execution engine      | done    |
+| 8     | Hardening             | next    |
+| 9     | Verification          | pending |
+| 10    | Release               | pending |
 
 ## Phase 0: Foundation (done)
 
 - npm workspaces monorepo: `apps/server`, `apps/worker`, `apps/web`, `packages/shared`.
 - Tooling: TypeScript 6 strict, ESLint 10 flat config with type-aware `strictTypeChecked`, Prettier, Husky + lint-staged, Vitest 5 projects, `.nvmrc`, `.editorconfig`, `.gitattributes`.
 - Server: zod-validated env config, Fastify app factory, `/health` and `/ready`, request ids, graceful shutdown, Prisma 7 schema for the full data model.
-- Worker: validated config, Redis connection, graceful shutdown (queue consumer arrives in Phase 7).
+- Worker: validated config, Redis connection, graceful shutdown (the queue consumer arrived in Phase 7).
 - Docker: multi-stage Dockerfiles for server, worker and web; compose with Caddy (TLS + WS), nginx web, server, one-shot migrate, worker, docker-socket-proxy, Postgres and Redis; dev override publishing DB/Redis on localhost.
 - CI workflow, Dependabot.
 
@@ -164,6 +164,24 @@ Still to do before phases 5 and 6 count as fully verified:
 
 - `/phase-check` for phases 5 and 6. The Postman run needs the Docker server image rebuilt for the `clerk_identity` migration.
 - E2E (Playwright, two browsers) for co-editing and drawing: Phase 9.
+
+## Phase 7: Execution engine (done)
+
+- Shared contract (`packages/shared/src/schemas/execution.ts`): request, job data, outcome and run schemas, statuses and labels, the `execution` room event.
+- API (`apps/server/src/modules/executions`): `POST /api/rooms/:id/execute` (editors and owners, 202), `GET /api/rooms/:id/executions`, `GET /api/executions/:jobId`. Size limits, one unfinished run per user (409), a per-room queue limit (429) admitted atomically in Redis, a per-user rate limit, BullMQ queue `execution` with retention, and `queued`/`running`/final events pushed to every member (D34).
+- Worker (`apps/worker`): BullMQ consumer with `lockDuration` above the longest job and stalled jobs failed rather than retried (D35), the orphan reaper, and graceful shutdown that lets running jobs finish.
+- Sandbox: a fresh container per step with every required restriction, source and stdin delivered as a tar archive on stdin to an in-image runner (D32), C++ compiled in a separate container with its own limits (D33), outcome classification (D36). Runtime images in `runtimes/`, built by Compose (D37) or `npm run runtimes:build`.
+- Console: Run button and Cmd/Ctrl+Enter, output with status, who ran it and the duration, stdin, run history, live for every member; a Console tab on phones.
+- Tests: worker unit tests (tar, stream demuxing, output caps, container options, outcome rules, executor with a fake sandbox), 6 real-container tests (`npm run test:sandbox`), 5 API integration tests against real BullMQ (queue to worker, push to every member, history, limits, crashed runner), web tests (console, history merging, event listener, Run flow), and 6 Postman requests that run a real program through the Docker stack.
+- Found by the real-Docker tests and fixed: dockerode sent attach options as a request body that Docker sometimes read as stdin (corrupting about one archive in six); half-closing a combined attach connection cut off the output on Docker Desktop; a deadline promise would have crashed the worker after each run.
+
+Also fixed during the phase:
+
+- Whiteboard: with the Text tool, the click that opened the text box let the browser move focus to the board, so the box closed and typed letters switched tools (reported by the user). Undo never enabled in the development build: StrictMode's second effect run destroyed the memoised undo manager. Zoom controls overlapped the tool palette on narrow boards. Each has a regression test that fails on the old code; the first two were also checked in a real browser.
+- Workspace: only the layout that fits the screen is mounted (the hidden phone layout used to create a second editor and whiteboard); console output has no ligatures (`->` was drawn as an arrow); the console switches to Output when a run arrives; selects never wrap their label.
+- `npm test` excludes the sandbox project by configuration, because a `--project` filter made coverage report 0%.
+
+Verified: typecheck, lint and format clean; 541/541 tests (52 files), coverage 87.8% statements (server 91.9%); `npm run test:sandbox` 6/6 with no containers left; Postman 99/99 assertions across 50 requests against the rebuilt Docker stack, including a Python program run through the socket proxy; screenshots recaptured (workspace with console, console history with a time-limit run).
 
 ## Resuming
 

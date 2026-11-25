@@ -1,4 +1,4 @@
-import type { Me, RoomDetail } from '@synclab/shared';
+import type { Execution, Me, RoomDetail, RoomEvent } from '@synclab/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -18,6 +18,7 @@ type FakeConn = {
   store: StoreApi<RoomConnectionState>;
   retryNow: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
+  emit: (event: RoomEvent) => void;
 };
 const conns = vi.hoisted(() => [] as FakeConn[]);
 
@@ -29,6 +30,16 @@ vi.mock('../room/room-connection', () => ({
     readonly retryNow = vi.fn();
     readonly destroy = vi.fn();
     readonly store: StoreApi<RoomConnectionState>;
+    private readonly listeners = new Set<(event: RoomEvent) => void>();
+    onEvent(listener: (event: RoomEvent) => void) {
+      this.listeners.add(listener);
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+    emit(event: RoomEvent) {
+      for (const l of this.listeners) l(event);
+    }
     constructor(
       readonly roomId: string,
       role: RoomConnectionState['role'],
@@ -83,11 +94,15 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
+let executeResponse: () => Response = () => json(202, { jobId: 'job-1' });
+
 function serve(roomResponse: () => Response) {
   fetchMock.mockImplementation((url) => {
     if (url === `/api/rooms/${ROOM_ID}`) return Promise.resolve(roomResponse());
     if (url === '/api/me/preferences')
       return Promise.resolve(json(404, { error: { code: 'not_found', message: 'x' } }));
+    if (url === `/api/rooms/${ROOM_ID}/executions`) return Promise.resolve(json(200, []));
+    if (url === `/api/rooms/${ROOM_ID}/execute`) return Promise.resolve(executeResponse());
     return Promise.resolve(json(500, { error: { code: 'unexpected', message: url } }));
   });
 }
@@ -263,5 +278,93 @@ describe('RoomPage workspace', () => {
     await screen.findByRole('status', { name: 'Syncing room' });
     cleanup();
     expect(conn().destroy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RoomPage running code', () => {
+  const finished: Execution = {
+    jobId: 'job-1',
+    roomId: ROOM_ID,
+    language: 'python',
+    status: 'success',
+    ranBy: { id: ME.id, displayName: ME.displayName, avatarColor: ME.avatarColor },
+    exitCode: 0,
+    stdout: 'it works\n',
+    stderr: '',
+    truncated: false,
+    durationMs: 21,
+    message: null,
+    createdAt: new Date().toISOString(),
+    finishedAt: new Date().toISOString(),
+  };
+  const executeCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => url === `/api/rooms/${ROOM_ID}/execute`);
+
+  async function openSynced(role: RoomDetail['role']) {
+    serve(() => json(200, room(role)));
+    renderRoom();
+    await screen.findByRole('status', { name: 'Syncing room' });
+    conn().doc.getText('monaco').insert(0, 'print("it works")');
+    conn().doc.getMap('meta').set('language', 'python');
+    setConn({ synced: true, status: 'connected' });
+    await screen.findAllByTestId('code-editor');
+  }
+
+  beforeEach(() => {
+    executeResponse = () => json(202, { jobId: 'job-1' });
+  });
+
+  it('sends the shared code, language and input, and shows the pushed result', async () => {
+    await openSynced('editor');
+    fireEvent.mouseDown(screen.getAllByRole('tab', { name: 'Input' })[0] as HTMLElement);
+    fireEvent.change(
+      screen.getAllByRole('textbox', { name: 'Program input (stdin)' })[0] as HTMLElement,
+      {
+        target: { value: '5' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => {
+      expect(executeCalls()).toHaveLength(1);
+    });
+    const sent = executeCalls()[0]?.[1].body;
+    const body = JSON.parse(typeof sent === 'string' ? sent : '{}') as Record<string, unknown>;
+    expect(body).toEqual({ language: 'python', source: 'print("it works")', stdin: '5' });
+
+    act(() => {
+      conn().emit({ type: 'execution', execution: finished });
+    });
+    expect((await screen.findAllByText('it works')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Success').length).toBeGreaterThan(0);
+  });
+
+  it('runs with Ctrl/Cmd+Enter', async () => {
+    await openSynced('owner');
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, metaKey: true });
+    await waitFor(() => {
+      expect(executeCalls()).toHaveLength(1);
+    });
+  });
+
+  it('tells the user why a run was refused', async () => {
+    executeResponse = () =>
+      json(409, {
+        error: { code: 'run_in_progress', message: 'Your previous run is still going.' },
+      });
+    await openSynced('editor');
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => {
+      expect(useToasts.getState().items.map((t) => t.title)).toContain(
+        'Your previous run is still going.',
+      );
+    });
+  });
+
+  it('viewers have no Run button and the shortcut does nothing', async () => {
+    await openSynced('viewer');
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, metaKey: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(executeCalls()).toHaveLength(0);
   });
 });

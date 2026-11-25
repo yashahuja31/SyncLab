@@ -26,6 +26,8 @@ import { RoomsService } from './modules/rooms/rooms.service.js';
 import { YjsPersistence } from './modules/sync/persistence.js';
 import { syncRoutes } from './modules/sync/sync.routes.js';
 import { SyncServer } from './modules/sync/sync-server.js';
+import { executionsRoutes } from './modules/executions/executions.routes.js';
+import { ExecutionsService } from './modules/executions/executions.service.js';
 import { TicketStore } from './modules/sync/tickets.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
@@ -50,6 +52,7 @@ export type Services = {
   rooms: RoomsService;
   tickets: TicketStore;
   sync: SyncServer;
+  executions: ExecutionsService;
   clerk: ClerkAccounts | null;
 };
 
@@ -63,21 +66,33 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
   const tickets = new TicketStore(deps.redis, deps.config.wsTicketTtlSec);
   const persistence = new YjsPersistence(deps.db, log);
   const clerk = deps.clerk ? new ClerkAccounts(deps.db, deps.clerk) : null;
+  const rooms = new RoomsService(deps.db, deps.config, deps.bus);
+  const sync = new SyncServer({
+    config: deps.config,
+    db: deps.db,
+    tickets,
+    persistence,
+    bus: deps.bus,
+    log,
+  });
   return {
     clerk,
     tickets,
-    sync: new SyncServer({
+    sync,
+    executions: new ExecutionsService({
       config: deps.config,
       db: deps.db,
-      tickets,
-      persistence,
-      bus: deps.bus,
+      redis: deps.redis,
+      rooms,
+      broadcast: (roomId, event) => {
+        sync.events.broadcast(roomId, event);
+      },
       log,
     }),
     tokens,
     auth,
     users: new UsersService(deps.db, auth, deps.bus, clerk),
-    rooms: new RoomsService(deps.db, deps.config, deps.bus),
+    rooms,
   };
 }
 
@@ -201,6 +216,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   services.sync.attach(app.server);
   app.addHook('preClose', async () => {
     await services.sync.shutdown();
+    await services.executions.close();
   });
   const authenticate = createAuthenticate(createTokenResolver(services.tokens, services.clerk));
 
@@ -214,6 +230,10 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
         await authed.register(usersRoutes, { users: services.users });
         await authed.register(roomsRoutes, { rooms: services.rooms });
         await authed.register(syncRoutes, { rooms: services.rooms, tickets: services.tickets });
+        await authed.register(executionsRoutes, {
+          executions: services.executions,
+          ratePerMin: config.limits.executeRatePerMin,
+        });
       });
     },
     { prefix: '/api' },

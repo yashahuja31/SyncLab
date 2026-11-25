@@ -62,3 +62,18 @@ Captured with `SCREENSHOT_BASE_URL=http://localhost:8088 npm run screenshots` ag
 ### Round 2
 
 All fixes confirmed in the recaptured images. Viewer mode shows the banner, a disabled language picker and only the select and pan tools; the members dialog lists roles with the owner badge.
+
+## Phase 7: console (2026-11-25)
+
+The capture script now runs real code in the demo room before capturing (a time-limit case, then the room's program), and adds `console-history` (the time-limit run picked from the history). 64 images, no console errors.
+
+| #   | Finding                                                                               | Fix                                                                               |
+| --- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1   | The program printed `->`, but the console showed an arrow: the code font's ligatures. | Ligatures are off in console output and stdin.                                    |
+| 2   | On phones the run-history select wrapped its label over three lines and overflowed.   | Select labels never wrap (ellipsis); the console header wraps onto a second line. |
+| 3   | On phones the room title shrank to "D…" once Run joined the toolbar.                  | Download moves to the command palette on phones.                                  |
+| 4   | Two primary buttons (Run and Share) competed in the toolbar.                          | Share is a secondary button; Run is the one primary action.                       |
+
+### Round 2
+
+All fixes confirmed in the recaptured images.

@@ -45,9 +45,11 @@ const EnvSchema = z.object({
   AUTH_RATE_PER_MIN: int(10),
   REFRESH_RATE_PER_MIN: int(60),
   REST_RATE_PER_MIN: int(300),
+  EXECUTE_RATE_PER_MIN: int(20),
   DEFAULT_JOIN_ROLE: z.enum(['editor', 'viewer']).default('editor'),
   EXECUTION_RETENTION_SEC: int(3600),
   EXECUTION_HISTORY_LIMIT: int(20),
+  EXECUTION_SLOT_TTL_SEC: int(300),
   YJS_COMPACT_EVERY_UPDATES: int(200),
   YJS_COMPACT_DEBOUNCE_MS: int(10_000),
   YJS_IDLE_EVICT_MS: int(60_000),
@@ -73,6 +75,7 @@ export type Limits = {
   authRatePerMin: number;
   refreshRatePerMin: number;
   restRatePerMin: number;
+  executeRatePerMin: number;
 };
 
 export type Config = {
@@ -92,7 +95,7 @@ export type Config = {
   bodyLimitBytes: number;
   limits: Limits;
   defaultJoinRole: 'editor' | 'viewer';
-  execution: { retentionSec: number; historyLimit: number };
+  execution: { retentionSec: number; historyLimit: number; slotTtlSec: number };
   yjs: { compactEveryUpdates: number; compactDebounceMs: number; idleEvictMs: number };
   /** Optional Clerk sign-in (D25). Null when CLERK_SECRET_KEY is not set. */
   clerk: { secretKey: string; jwtKey: string | undefined; authorizedParties: string[] } | null;
@@ -141,9 +144,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       authRatePerMin: e.AUTH_RATE_PER_MIN,
       refreshRatePerMin: e.REFRESH_RATE_PER_MIN,
       restRatePerMin: e.REST_RATE_PER_MIN,
+      executeRatePerMin: e.EXECUTE_RATE_PER_MIN,
     },
     defaultJoinRole: e.DEFAULT_JOIN_ROLE,
-    execution: { retentionSec: e.EXECUTION_RETENTION_SEC, historyLimit: e.EXECUTION_HISTORY_LIMIT },
+    execution: {
+      retentionSec: e.EXECUTION_RETENTION_SEC,
+      historyLimit: e.EXECUTION_HISTORY_LIMIT,
+      slotTtlSec: e.EXECUTION_SLOT_TTL_SEC,
+    },
     yjs: {
       compactEveryUpdates: e.YJS_COMPACT_EVERY_UPDATES,
       compactDebounceMs: e.YJS_COMPACT_DEBOUNCE_MS,

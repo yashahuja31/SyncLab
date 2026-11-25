@@ -35,15 +35,18 @@ export function Select<T extends string>({
       <S.Trigger
         aria-label={label}
         className={cx(
-          'inline-flex items-center justify-between gap-2 rounded-sm border border-border-strong bg-surface text-fg',
+          'inline-flex max-w-full min-w-0 items-center justify-between gap-2 rounded-sm border border-border-strong bg-surface text-fg',
           'hover:bg-surface-2 data-[state=open]:bg-surface-2 disabled:opacity-45',
           size === 'sm' ? 'h-7 pl-2 pr-1.5 text-xs' : 'h-8 pl-3 pr-2 text-sm',
           className,
         )}
       >
-        <span className="flex items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5">
           {current?.icon}
-          <S.Value>{current?.label}</S.Value>
+          {/* Labels never wrap inside the trigger; long ones are cut with an ellipsis. */}
+          <span className="truncate whitespace-nowrap">
+            <S.Value>{current?.label}</S.Value>
+          </span>
         </span>
         <S.Icon>
           <ChevronDown size={14} strokeWidth={1.5} className="text-fg-tertiary" />

@@ -50,6 +50,7 @@ export class RoomConnection {
   private syncTimer: number | undefined;
   private eventsTimer: number | undefined;
   private destroyed = false;
+  private readonly listeners = new Set<(event: RoomEvent) => void>();
 
   constructor(
     readonly roomId: string,
@@ -98,9 +99,21 @@ export class RoomConnection {
     window.clearTimeout(this.eventsTimer);
     window.removeEventListener('online', this.onOnline);
     window.removeEventListener('offline', this.onOffline);
+    this.listeners.clear();
     this.events?.close();
     this.provider.destroy();
     this.doc.destroy();
+  }
+
+  /**
+   * Receive every room event as it arrives (the store's `lastEvent` can skip events that land in
+   * the same tick). Returns the unsubscribe function.
+   */
+  onEvent(listener: (event: RoomEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   /** Reconnect immediately (e.g. the "Retry now" button). */
@@ -148,7 +161,7 @@ export class RoomConnection {
       this.events = ws;
       ws.onmessage = (msg) => {
         this.eventsAttempt = 0;
-        this.onEvent(msg.data);
+        this.handleEvent(msg.data);
       };
       ws.onclose = (e) => {
         if (this.events === ws) this.onClose(e.code, 'events');
@@ -199,7 +212,7 @@ export class RoomConnection {
     }
   }
 
-  private onEvent(raw: unknown): void {
+  private handleEvent(raw: unknown): void {
     if (typeof raw !== 'string') return;
     let parsed: unknown;
     try {
@@ -210,6 +223,9 @@ export class RoomConnection {
     const result = RoomEventSchema.safeParse(parsed);
     if (!result.success) return;
     const event = result.data;
+    for (const listener of this.listeners) listener(event);
+    // Run results only go to listeners; they would re-render the whole workspace otherwise.
+    if (event.type === 'execution') return;
     if (event.type === 'hello') {
       this.set({ role: event.role, lastEvent: event });
       return;

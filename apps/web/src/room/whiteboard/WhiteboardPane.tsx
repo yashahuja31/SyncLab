@@ -139,7 +139,9 @@ function accentText(): string {
  */
 export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Props) {
   const b = useMemo(() => board(doc), [doc]);
-  const undo = useMemo(() => createUndoManager(b), [b]);
+  // Created and destroyed by the effect below. Under StrictMode, effects run twice in development;
+  // a memoised manager destroyed by the first cleanup was never recreated, which left Undo dead.
+  const undoRef = useRef<Y.UndoManager | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const resolved = useAppearance((s) => s.resolved);
@@ -153,6 +155,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
   // Mirror of viewportRef for rendering overlays (text editor position, zoom label).
   const [view, setView] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
+  const textBox = useRef<HTMLTextAreaElement>(null);
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   const [spaceDown, setSpaceDown] = useState(false);
 
@@ -254,10 +257,13 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       });
       invalidate();
     };
+    const undo = createUndoManager(b);
+    undoRef.current = undo;
     const onHistory = () => {
       setHistory({ canUndo: undo.canUndo(), canRedo: undo.canRedo() });
     };
     sync();
+    onHistory();
     b.shapes.observe(sync);
     b.zorder.observe(sync);
     undo.on('stack-item-added', onHistory);
@@ -268,17 +274,12 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       b.zorder.unobserve(sync);
       undo.off('stack-item-added', onHistory);
       undo.off('stack-item-popped', onHistory);
+      undo.destroy();
+      if (undoRef.current === undo) undoRef.current = null;
       awareness.off('change', invalidate);
       awareness.setLocalStateField('pointer', null);
     };
-  }, [b, undo, awareness, invalidate, reveal]);
-
-  useEffect(
-    () => () => {
-      undo.destroy();
-    },
-    [undo],
-  );
+  }, [b, awareness, invalidate, reveal]);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -453,6 +454,11 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
     }
 
     if (tool === 'text') {
+      // The browser's default for this press is to focus the board (the nearest focusable
+      // ancestor), which would take focus from the new text box, close it, and send the typing to
+      // the tool shortcuts. Cancel that default; the text box focuses itself after the click.
+      e.preventDefault();
+      e.currentTarget.releasePointerCapture(e.pointerId);
       const hit = topmostAt(shapesRef.current, world, tol);
       startTextEdit(world, hit?.type === 'text' ? hit : null);
       return;
@@ -738,13 +744,13 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
     if (mod && key === 'z') {
       e.preventDefault();
       if (readOnly) return;
-      if (e.shiftKey) undo.redo();
-      else undo.undo();
+      if (e.shiftKey) undoRef.current?.redo();
+      else undoRef.current?.undo();
       return;
     }
     if (mod && key === 'y') {
       e.preventDefault();
-      if (!readOnly) undo.redo();
+      if (!readOnly) undoRef.current?.redo();
       return;
     }
     if (mod && key === 'd') {
@@ -790,6 +796,24 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
 
   const hasSelection = selection.size > 0 && !readOnly;
   const v = view;
+  // Focus the text box once per editing session, after the click that opened it has finished
+  // (focusing during the click loses to the browser's own focus handling).
+  const editKey = textEdit
+    ? `${textEdit.id ?? 'new'}:${String(textEdit.x)}:${String(textEdit.y)}`
+    : null;
+  useEffect(() => {
+    if (!editKey) return;
+    const frame = requestAnimationFrame(() => {
+      const el = textBox.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [editKey]);
+
   const editing =
     textEdit !== null
       ? {
@@ -817,7 +841,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       onKeyUp={(e) => {
         if (e.key === ' ') setSpaceDown(false);
       }}
-      className="relative h-full w-full overflow-hidden bg-canvas outline-none"
+      className="@container relative h-full w-full overflow-hidden bg-canvas outline-none"
       data-testid="whiteboard"
     >
       <canvas
@@ -846,7 +870,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
 
       {editing && textEdit && (
         <textarea
-          autoFocus
+          ref={textBox}
           aria-label="Text"
           value={textEdit.value}
           onChange={(e) => {
@@ -973,7 +997,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
                 shortcut={['Ctrl', 'Z']}
                 size="sm"
                 disabled={!history.canUndo}
-                onClick={() => undo.undo()}
+                onClick={() => undoRef.current?.undo()}
               >
                 <Undo2 size={16} strokeWidth={1.5} />
               </IconButton>
@@ -982,7 +1006,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
                 shortcut={['Ctrl', 'Shift', 'Z']}
                 size="sm"
                 disabled={!history.canRedo}
-                onClick={() => undo.redo()}
+                onClick={() => undoRef.current?.redo()}
               >
                 <Redo2 size={16} strokeWidth={1.5} />
               </IconButton>
@@ -1028,7 +1052,7 @@ export default function WhiteboardPane({ doc, awareness, readOnly, selfId }: Pro
       </div>
 
       {/* Zoom */}
-      <div className="glass absolute bottom-4 left-4 hidden items-center gap-0.5 rounded-full p-1 shadow-2 sm:flex">
+      <div className="glass absolute bottom-4 left-4 hidden items-center gap-0.5 rounded-full p-1 shadow-2 sm:flex @max-[760px]:bottom-16">
         <IconButton
           label="Zoom out"
           size="sm"

@@ -1,0 +1,2 @@
+# The runner is executed by /bin/sh inside Linux containers: never convert it to CRLF.
+*.sh text eol=lf

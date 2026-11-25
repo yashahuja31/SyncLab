@@ -139,6 +139,15 @@ sequenceDiagram
   E-->>U: result appears in every member's console
 ```
 
+How it is built (Phase 7):
+
+- **Admission** (`apps/server/src/modules/executions/executions.service.ts`). After role and size checks, one Lua script in Redis admits the job: at most one unfinished run per user (409) and `MAX_QUEUED_JOBS_PER_ROOM` per room (429), with TTLs so a lost release cannot block anyone for long (D34). The job is added to the BullMQ queue `execution` with the job id as its key, retained for `EXECUTION_RETENTION_SEC`, and pushed to the room as `queued`.
+- **Progress and results**. Every API instance listens to BullMQ `QueueEvents`. `active` becomes a `running` event; `completed` and `failed` become the final event and release the admission slot. Each instance pushes to the `/events` connections it holds, so members on different instances all receive it. History (`GET /api/rooms/:id/executions`) reads the jobs listed in a capped per-room Redis list; job data itself lives only in BullMQ.
+- **Worker** (`apps/worker`). A BullMQ `Worker` with `lockDuration` longer than the longest job and `maxStalledCount: 0`, so a job whose worker died is failed, never run twice (D35). It talks to Docker only through `docker-socket-proxy` (`DOCKER_HOST=tcp://docker-proxy:2375`, containers and images API only). An orphan reaper removes `synclab=sandbox` containers older than the longest job, at start-up and every `REAPER_INTERVAL_MS`.
+- **Sandbox** (`apps/worker/src/sandbox`). One fresh container per step from a pinned runtime image (`runtimes/`, D37): no network, read-only root, all capabilities dropped, `no-new-privileges`, user 65534, memory without swap, 0.5 CPU, 64 processes, `nofile` 256, a size-limited tmpfs `/tmp` mounted with `exec`, and no container logs. The source and stdin arrive as a tar archive on stdin and are unpacked by the image's runner (D32). C++ is compiled in a separate container with its own limits and the binary is passed to a second container (D33). The worker enforces the wall-clock timeout and the output cap itself and always removes the container.
+- **Outcomes** (`outcome.ts`, D36): success, compile error, runtime error, time limit, memory limit, output limit, rejected, plus internal error for platform failures.
+- **Console** (`apps/web/src/room/console`). The Run button and Cmd/Ctrl+Enter post the shared document's text, language and the console's stdin. Results arrive on the event channel (`RoomConnection.onEvent`) and are merged into the cached history, so every member sees each run as it is queued, starts and finishes.
+
 ## Real-time sync server
 
 Code lives in `apps/server/src/modules/sync/`.

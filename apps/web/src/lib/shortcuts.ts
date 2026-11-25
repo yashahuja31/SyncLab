@@ -18,6 +18,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Code editor',
     items: [
+      { keys: [MOD, 'Enter'], label: 'Run the code (editors and owners)' },
       { keys: [MOD, 'F'], label: 'Find in the file' },
       { keys: [MOD, '/'], label: 'Comment or uncomment the line' },
       { keys: ['Alt', '↑'], label: 'Move the line up (↓ for down)' },

@@ -29,3 +29,8 @@ export function absoluteTime(iso: string): string {
     minute: '2-digit',
   });
 }
+
+/** A run time: "340 ms", "1.25 s", "12.5 s". */
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${String(ms)} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
+}

@@ -16,14 +16,46 @@
     }
   ],
   "variable": [
-    { "key": "suffix", "value": "" },
-    { "key": "ownerToken", "value": "" },
-    { "key": "memberToken", "value": "" },
-    { "key": "ownerId", "value": "" },
-    { "key": "memberId", "value": "" },
-    { "key": "roomId", "value": "" },
-    { "key": "inviteCode", "value": "" },
-    { "key": "password", "value": "postman-check-passphrase-42" }
+    {
+      "key": "suffix",
+      "value": ""
+    },
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "memberToken",
+      "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "roomId",
+      "value": ""
+    },
+    {
+      "key": "inviteCode",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": "postman-check-passphrase-42"
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "pollCount",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -31,7 +63,10 @@
       "item": [
         {
           "name": "Liveness",
-          "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
           "event": [
             {
               "listen": "test",
@@ -45,7 +80,10 @@
         },
         {
           "name": "Readiness",
-          "request": { "method": "GET", "url": "{{baseUrl}}/ready" },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/ready"
+          },
           "event": [
             {
               "listen": "test",
@@ -99,7 +137,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/register",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"pmowner{{suffix}}\",\n  \"email\": \"pmowner{{suffix}}@example.test\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Postman Owner\"\n}"
@@ -124,7 +167,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/register",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"pmowner{{suffix}}\",\n  \"email\": \"other{{suffix}}@example.test\",\n  \"password\": \"{{password}}\"\n}"
@@ -151,7 +199,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/register",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"pmweak{{suffix}}\",\n  \"email\": \"pmweak{{suffix}}@example.test\",\n  \"password\": \"short\"\n}"
@@ -177,7 +230,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/register",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"pmmember{{suffix}}\",\n  \"email\": \"pmmember{{suffix}}@example.test\",\n  \"password\": \"{{password}}\"\n}"
@@ -202,7 +260,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/login",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"identifier\": \"pmmember{{suffix}}\",\n  \"password\": \"definitely-not-it\"\n}"
@@ -227,7 +290,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/auth/login",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"identifier\": \"PMOWNER{{suffix}}@example.test\",\n  \"password\": \"{{password}}\"\n}"
@@ -249,7 +317,10 @@
               }
             }
           ],
-          "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/refresh" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/refresh"
+          }
         },
         {
           "name": "Request without token is 401",
@@ -266,7 +337,10 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/me" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/me"
+          }
         },
         {
           "name": "Forged token is 401",
@@ -287,7 +361,10 @@
             "method": "GET",
             "url": "{{baseUrl}}/api/me",
             "header": [
-              { "key": "Authorization", "value": "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0." }
+              {
+                "key": "Authorization",
+                "value": "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0."
+              }
             ]
           }
         }
@@ -297,7 +374,13 @@
       "name": "03 Profile",
       "auth": {
         "type": "bearer",
-        "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{ownerToken}}",
+            "type": "string"
+          }
+        ]
       },
       "item": [
         {
@@ -318,7 +401,10 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/me" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/me"
+          }
         },
         {
           "name": "Update profile",
@@ -338,7 +424,12 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/me",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"displayName\": \"Postman Owner 2\", \"avatarColor\": 4 }"
@@ -360,7 +451,10 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/me/preferences" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/me/preferences"
+          }
         },
         {
           "name": "Update preferences",
@@ -380,7 +474,12 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/me/preferences",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"theme\": \"dark\", \"accent\": \"green\", \"editorFontSize\": 16 }"
@@ -392,14 +491,24 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] }
+              "script": {
+                "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+              }
             }
           ],
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/me/preferences",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"accent\": \"neon\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"accent\": \"neon\" }"
+            }
           }
         }
       ]
@@ -408,7 +517,13 @@
       "name": "04 Rooms",
       "auth": {
         "type": "bearer",
-        "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{ownerToken}}",
+            "type": "string"
+          }
+        ]
       },
       "item": [
         {
@@ -434,7 +549,12 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/rooms",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"name\": \"Postman room\", \"language\": \"cpp\" }"
@@ -446,14 +566,24 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] }
+              "script": {
+                "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+              }
             }
           ],
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/rooms",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"name\": \"Bad\", \"language\": \"rust\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Bad\", \"language\": \"rust\" }"
+            }
           }
         },
         {
@@ -471,7 +601,10 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rooms" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/rooms"
+          }
         },
         {
           "name": "Rename room",
@@ -491,8 +624,16 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"name\": \"Postman room (renamed)\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Postman room (renamed)\" }"
+            }
           }
         },
         {
@@ -500,7 +641,9 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] }
+              "script": {
+                "exec": ["pm.test('404', () => pm.response.to.have.status(404));"]
+              }
             }
           ],
           "request": {
@@ -526,7 +669,13 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}"
@@ -550,7 +699,13 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "url": "{{baseUrl}}/api/invites/{{inviteCode}}"
@@ -576,12 +731,26 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "POST",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}/join",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"inviteCode\": \"{{inviteCode}}\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"inviteCode\": \"{{inviteCode}}\" }"
+            }
           }
         },
         {
@@ -599,7 +768,10 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rooms/{{roomId}}/members" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/members"
+          }
         },
         {
           "name": "Demote member to viewer",
@@ -619,8 +791,16 @@
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}/members/{{memberId}}",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"role\": \"viewer\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"role\": \"viewer\" }"
+            }
           }
         },
         {
@@ -641,12 +821,26 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "PATCH",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"name\": \"Hijacked\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Hijacked\" }"
+            }
           }
         },
         {
@@ -654,14 +848,24 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] }
+              "script": {
+                "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+              }
             }
           ],
           "request": {
             "method": "PATCH",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}/members/{{memberId}}",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"role\": \"owner\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"role\": \"owner\" }"
+            }
           }
         },
         {
@@ -681,7 +885,190 @@
               }
             }
           ],
-          "request": { "method": "POST", "url": "{{baseUrl}}/api/rooms/{{roomId}}/ws-ticket" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/ws-ticket"
+          }
+        },
+        {
+          "name": "Owner runs Python code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 with a job id', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.jobId).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.collectionVariables.set('jobId', b.jobId);",
+                  "  pm.collectionVariables.set('pollCount', '0');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"language\": \"python\", \"source\": \"n = int(input())\\nprint(n * 6)\", \"stdin\": \"7\" }"
+            }
+          }
+        },
+        {
+          "name": "Run result arrives",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Give the worker a moment between polls.",
+                  "const n = Number(pm.collectionVariables.get('pollCount') || '0');",
+                  "if (n > 0) setTimeout(() => {}, 500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "const n = Number(pm.collectionVariables.get('pollCount') || '0');",
+                  "if ((b.status === 'queued' || b.status === 'running') && n < 40) {",
+                  "  pm.collectionVariables.set('pollCount', String(n + 1));",
+                  "  pm.execution.setNextRequest('Run result arrives');",
+                  "} else {",
+                  "  pm.test('the program ran in the sandbox and printed 42', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(b.status).to.eql('success');",
+                  "    pm.expect(b.stdout).to.eql('42\\n');",
+                  "    pm.expect(b.exitCode).to.eql(0);",
+                  "    pm.expect(b.ranBy.id).to.eql(pm.collectionVariables.get('ownerId'));",
+                  "    pm.expect(b).to.not.have.property('source');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/executions/{{jobId}}"
+          }
+        },
+        {
+          "name": "Viewer sees the run in the room history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, newest first, includes the run', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const list = pm.response.json();",
+                  "  pm.expect(list[0].jobId).to.eql(pm.collectionVariables.get('jobId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/executions"
+          }
+        },
+        {
+          "name": "Viewer running code is 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"language\": \"python\", \"source\": \"print(1)\" }"
+            }
+          }
+        },
+        {
+          "name": "Running an unsupported language is 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/execute",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"language\": \"cobol\", \"source\": \"DISPLAY 1\" }"
+            }
+          }
+        },
+        {
+          "name": "Unknown run is 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/executions/00000000-0000-4000-8000-000000000000"
+          }
         },
         {
           "name": "Regenerate invite",
@@ -719,7 +1106,10 @@
               }
             }
           ],
-          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/rooms/{{roomId}}/invite" }
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/invite"
+          }
         },
         {
           "name": "Revoked invite is 404",
@@ -739,7 +1129,13 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "url": "{{baseUrl}}/api/invites/{{inviteCode}}"
@@ -760,14 +1156,19 @@
               }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rooms/{{roomId}}" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          }
         },
         {
           "name": "Remove member",
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('204', () => pm.response.to.have.status(204));"] }
+              "script": {
+                "exec": ["pm.test('204', () => pm.response.to.have.status(204));"]
+              }
             }
           ],
           "request": {
@@ -780,13 +1181,21 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] }
+              "script": {
+                "exec": ["pm.test('403', () => pm.response.to.have.status(403));"]
+              }
             }
           ],
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "url": "{{baseUrl}}/api/rooms/{{roomId}}"
@@ -797,20 +1206,30 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('204', () => pm.response.to.have.status(204));"] }
+              "script": {
+                "exec": ["pm.test('204', () => pm.response.to.have.status(204));"]
+              }
             }
           ],
-          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/rooms/{{roomId}}" }
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          }
         },
         {
           "name": "Deleted room is 404",
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] }
+              "script": {
+                "exec": ["pm.test('404', () => pm.response.to.have.status(404));"]
+              }
             }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/rooms/{{roomId}}" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          }
         }
       ]
     },
@@ -837,12 +1256,26 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "DELETE",
             "url": "{{baseUrl}}/api/me",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"ownedRooms\": \"delete\" }" }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"ownedRooms\": \"delete\" }"
+            }
           }
         },
         {
@@ -850,17 +1283,30 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] }
+              "script": {
+                "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]
+              }
             }
           ],
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "DELETE",
             "url": "{{baseUrl}}/api/me",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"password\": \"{{password}}\", \"ownedRooms\": \"delete\" }"
@@ -872,17 +1318,30 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] }
+              "script": {
+                "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]
+              }
             }
           ],
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{memberToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "DELETE",
             "url": "{{baseUrl}}/api/me",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{ \"password\": \"{{password}}\", \"ownedRooms\": \"delete\" }"
@@ -894,13 +1353,21 @@
           "event": [
             {
               "listen": "test",
-              "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] }
+              "script": {
+                "exec": ["pm.test('401', () => pm.response.to.have.status(401));"]
+              }
             }
           ],
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{ownerToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "url": "{{baseUrl}}/api/me"

@@ -21,6 +21,8 @@ type Props = {
   prefs: Pick<Preferences, 'editorFontSize' | 'editorWordWrap' | 'editorMinimap' | 'editorTabSize'>;
   /** Called with the editor so the toolbar can focus it or read its value. */
   onReady?: (editor: monaco.editor.IStandaloneCodeEditor) => void;
+  /** Cmd/Ctrl+Enter in the editor (replaces Monaco's "insert line below" on that key). */
+  onRun?: () => void;
 };
 
 function awarenessEntries(awareness: Awareness): AwarenessEntry[] {
@@ -34,8 +36,20 @@ function awarenessEntries(awareness: Awareness): AwarenessEntry[] {
  * Monaco bound to the room's shared Y.Text through y-monaco. Remote cursors and selections come from
  * awareness and are drawn in each collaborator's presence color with a name flag.
  */
-export default function CodeEditor({ text, awareness, language, readOnly, prefs, onReady }: Props) {
+export default function CodeEditor({
+  text,
+  awareness,
+  language,
+  readOnly,
+  prefs,
+  onReady,
+  onRun,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const onRunRef = useRef(onRun);
+  useEffect(() => {
+    onRunRef.current = onRun;
+  }, [onRun]);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const resolved = useAppearance((s) => s.resolved);
   const accent = useAppearance((s) => s.accent);
@@ -64,6 +78,14 @@ export default function CodeEditor({ text, awareness, language, readOnly, prefs,
       ariaLabel: 'Shared code editor',
     });
     const binding = new MonacoBinding(text, model, new Set([editor]), awareness);
+    const runAction = editor.addAction({
+      id: 'synclab.run',
+      label: 'Run code',
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+      run: () => {
+        onRunRef.current?.();
+      },
+    });
     editorRef.current = editor;
     onReady?.(editor);
     // The code font may finish loading after the editor measured it; measure again when it does.
@@ -83,6 +105,7 @@ export default function CodeEditor({ text, awareness, language, readOnly, prefs,
     return () => {
       awareness.off('change', paint);
       style.remove();
+      runAction.dispose();
       binding.destroy();
       editor.dispose();
       model.dispose();

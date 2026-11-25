@@ -165,6 +165,35 @@ describe('RoomConnection', () => {
     expect(conn.store.getState().lastEvent).toBeNull();
   });
 
+  it('delivers every event to listeners, keeping run results out of lastEvent', async () => {
+    const { conn } = await open();
+    const seen: string[] = [];
+    const stop = conn.onEvent((e) => seen.push(e.type));
+    const socket = FakeSocket.all.at(-1);
+    const execution = {
+      jobId: 'job-1',
+      roomId: ROOM,
+      language: 'python',
+      status: 'queued',
+      ranBy: { id: SELF, displayName: 'Ada', avatarColor: 1 },
+      exitCode: null,
+      stdout: '',
+      stderr: '',
+      truncated: false,
+      durationMs: null,
+      message: null,
+      createdAt: '2026-11-25T10:00:00.000Z',
+      finishedAt: null,
+    };
+    socket?.onmessage?.({ data: JSON.stringify({ type: 'execution', execution }) });
+    socket?.onmessage?.({ data: JSON.stringify({ type: 'room-renamed', name: 'New' }) });
+    expect(seen).toEqual(['execution', 'room-renamed']);
+    expect(conn.store.getState().lastEvent).toEqual({ type: 'room-renamed', name: 'New' });
+    stop();
+    socket?.onmessage?.({ data: JSON.stringify({ type: 'room-renamed', name: 'Again' }) });
+    expect(seen).toHaveLength(2);
+  });
+
   it('retryNow skips the backoff wait', async () => {
     const { conn, provider } = await open();
     provider.emit('connection-close', { code: 1006 });

@@ -97,7 +97,16 @@ async function demoFixtures(
     throw new Error(
       'Seed room "Demo: Binary search" not found. Run npm run db:seed -w @synclab/server.',
     );
-  await ensureDemoRoom(accessToken, demo.id);
+  const code = await ensureDemoRoom(accessToken, demo.id);
+  // A time-limit case first (for the history figure), then the room's own program, so the
+  // console in the workspace figures shows a real result.
+  const tle = await runAndWait(
+    accessToken,
+    demo.id,
+    'print("searching...")\nwhile True:\n    pass\n',
+  );
+  const ok = await runAndWait(accessToken, demo.id, code);
+  console.log(`demo runs: ${tle.status}, ${ok.status}`);
   const room = rooms.find((r) => r.name === 'Hackathon: route planner');
   if (!room)
     throw new Error(
@@ -116,7 +125,7 @@ async function demoFixtures(
  * deleted are restored (other drawings are left alone), and the shared language is reset to the
  * seeded Python if someone switched it.
  */
-async function ensureDemoRoom(token: string, roomId: string): Promise<void> {
+async function ensureDemoRoom(token: string, roomId: string): Promise<string> {
   const me = await apiJson<{ id: string }>('/api/me', { token });
   const { ticket } = await apiJson<{ ticket: string }>(`/api/rooms/${roomId}/ws-ticket`, {
     method: 'POST',
@@ -159,8 +168,30 @@ async function ensureDemoRoom(token: string, roomId: string): Promise<void> {
     console.log(`restored ${String(changed.length)} seeded whiteboard shapes`);
   }
   await new Promise((r) => setTimeout(r, 800));
+  const code = doc.getText('monaco').toJSON();
   provider.destroy();
   doc.destroy();
+  return code;
+}
+
+/** Run code through the real API and sandbox, and wait for the result. */
+async function runAndWait(
+  token: string,
+  roomId: string,
+  source: string,
+): Promise<{ status: string }> {
+  const { jobId } = await apiJson<{ jobId: string }>(`/api/rooms/${roomId}/execute`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ language: 'python', source, stdin: '' }),
+  });
+  const start = Date.now();
+  for (;;) {
+    const run = await apiJson<{ status: string }>(`/api/executions/${jobId}`, { token });
+    if (run.status !== 'queued' && run.status !== 'running') return run;
+    if (Date.now() - start > 60_000) throw new Error('the demo run did not finish');
+    await new Promise((r) => setTimeout(r, 500));
+  }
 }
 
 async function signIn(page: Page, username: string): Promise<void> {
@@ -295,6 +326,23 @@ async function main(): Promise<void> {
           { timeout: 30_000 },
         );
         await p.waitForTimeout(1200);
+      },
+    },
+    {
+      name: 'console-history',
+      path: `/rooms/${demoRoomId}`,
+      as: 'ada',
+      act: async (p) => {
+        // On phones the console is one of the workspace tabs.
+        if ((p.viewportSize()?.width ?? 1440) < 768) {
+          await p.getByRole('radio', { name: 'Console' }).click();
+        }
+        await p.getByRole('combobox', { name: 'Run history' }).click();
+        await p
+          .getByRole('option', { name: /Time limit exceeded/ })
+          .first()
+          .click();
+        await p.waitForTimeout(400);
       },
     },
     {

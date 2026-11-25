@@ -132,3 +132,29 @@ A y-websocket client sends sync step 1 the moment its socket opens. The server b
 ## D31. The web container renders its config into a tmpfs owned by nginx
 
 The web image runs `nginx-unprivileged` with a read-only root and renders `default.conf` from a template at start-up (for the Clerk CSP hosts). The tmpfs at `/etc/nginx/conf.d` is mounted with `uid=101,gid=101`. A root-owned tmpfs left nginx without a server block, so every page returned 502 through the proxy.
+
+## D32. Source reaches the sandbox as a tar archive on stdin
+
+The worker runs in a container, so a bind mount of a path from its own filesystem would resolve on the host and fail (or, worse, mount the wrong thing). Instead each runtime image contains a small runner (`runtimes/runner.sh`, installed as `/usr/local/bin/synclab-run`). The worker attaches to the new container, writes one tar archive (source plus `input.txt`) to its stdin and closes it; the runner unpacks it into the tmpfs at `/tmp/job` and starts the program with `input.txt` as its standard input. Nothing is shared between the worker and the sandbox, no volume exists to clean up, and it works the same on Linux and Docker Desktop. The archive is written by a 40-line ustar writer in the worker, which only accepts plain file names. User code never appears on a command line.
+
+Two Docker details, both found by the real-container tests: input and output use separate attach connections, because half-closing one combined connection (to signal end of input) also cut off the output on Docker Desktop. And the stdin connection is opened with an empty request body: dockerode sends attach options as a JSON body too, and Docker sometimes read those bytes as the start of stdin, corrupting the archive about one run in six.
+
+## D33. C++ compiles in its own container and the binary comes back on stdout
+
+`compile-cpp` runs g++ with the separately configured `COMPILE_MEMORY_MB` (512) and `COMPILE_TIMEOUT_MS` (15 s), writes diagnostics to stderr and the finished binary to stdout (at most 32 MB). The worker then starts a second, fresh container with the normal program limits and sends it the binary (mode 0755) and the input. The compiler's larger limits therefore never apply to the user's program, and a compile bomb is stopped by the compile limits. Compiler warnings are shown next to a runtime error.
+
+## D34. Admission limits are one Lua script; history is a per-room list of BullMQ job ids
+
+`POST /execute` admits a job atomically in Redis: one unfinished job per user (`409 run_in_progress`) and `MAX_QUEUED_JOBS_PER_ROOM` per room (`429 room_queue_full`). The room slots are a sorted set scored by expiry, and every key has a TTL (`EXECUTION_SLOT_TTL_SEC`, default 300 s), so a release lost to a crash cannot lock a user out for longer than that. Every API instance releases the slot when BullMQ reports the job completed or failed; the release is idempotent. Job data (status, output, timings) lives only in BullMQ, as the spec requires, and is removed after `EXECUTION_RETENTION_SEC`. BullMQ has no per-room index, so the API keeps a capped list of job ids per room (`synclab:exec:history:<room>`, same TTL); history reads each job with `Job.fromId` and skips the ones that have expired.
+
+## D35. A stalled job fails instead of being retried
+
+BullMQ's `lockDuration` is the longest possible job (compile + run timeouts) plus 30 s, so a healthy worker never loses its lock mid-run. `maxStalledCount` is 0: if a worker dies mid-run, the job is marked failed and shown as `internal_error` ("The runner stopped before your program finished"), rather than silently running someone's program a second time. The orphan reaper removes the dead worker's container (by the `synclab=sandbox` label and age) on the next worker start or interval.
+
+## D36. Outcome rules, and one status beyond the spec
+
+The worker classifies a run in this order: output limit (we stopped it after `EXECUTION_OUTPUT_LIMIT_BYTES` of combined stdout and stderr), time limit (we killed it at `EXECUTION_TIMEOUT_MS`), memory limit (Docker's `OOMKilled`, or a SIGKILL we did not send, or the runtime's own out-of-memory error: Node's "heap out of memory", Python's `MemoryError`, C++ `std::bad_alloc`), success (exit 0), otherwise runtime error. Language runtimes often notice the cgroup limit before the kernel OOM killer does, so the runtime messages count as memory limits. `rejected` means SyncLab refused to start the run (malformed job, runtime image missing). `internal_error` is added for infrastructure failures (Docker unreachable, a stalled worker); it is kept separate so a program is never blamed for the platform failing.
+
+## D37. Runtime images are built by Compose
+
+`docker compose up --build` must produce a working app from a clean clone, so the three runtime images are Compose services (`runtime-cpp`, `runtime-python`, `runtime-javascript`) that are built, then exit immediately with no network (`entrypoint: ["true"]`). The worker waits for them with `service_completed_successfully`. `npm run runtimes:build` builds the same images for a worker run outside Docker. Base images are pinned to a minor version and Alpine release (`alpine:3.22` with g++ 14, `python:3.13-alpine3.22`, `node:24-alpine3.22`); the images are tagged `SANDBOX_IMAGE_TAG` (1.0.0).

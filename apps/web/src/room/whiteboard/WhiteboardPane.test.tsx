@@ -1,5 +1,6 @@
 import type { RectShape, Shape, TextShape } from '@synclab/shared';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -207,6 +208,32 @@ describe('WhiteboardPane text editing', () => {
     expect(shapes()).toHaveLength(0);
   });
 
+  it('keeps the new text box focused through the click that opened it', async () => {
+    const { pane, canvas } = renderPane();
+    key(pane, 't');
+    const notCancelled = fireEvent.pointerDown(canvas, {
+      clientX: 140,
+      clientY: 140,
+      button: 0,
+      pointerId: 1,
+    });
+    // jsdom skips the browser's default for a press: focusing the nearest focusable ancestor.
+    // Do it by hand when the press was not cancelled, as a real browser would.
+    if (notCancelled) {
+      act(() => {
+        pane.focus();
+      });
+    }
+    expect(notCancelled).toBe(false);
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    const ta = textarea();
+    expect(ta).not.toBeNull();
+    expect(document.activeElement).toBe(ta);
+    key(ta as HTMLTextAreaElement, 'r');
+    key(ta as HTMLTextAreaElement, 'p');
+    expect(pressed('Text')).toBe(true);
+  });
+
   it('does not change tools while typing letters that are shortcuts', () => {
     const { pane, canvas } = renderPane();
     const ta = typeNewText(pane, canvas, '');
@@ -256,6 +283,32 @@ describe('WhiteboardPane text editing', () => {
     const { canvas } = renderPane(true);
     fireEvent.doubleClick(canvas, { clientX: 145, clientY: 150 });
     expect(textarea()).toBeNull();
+  });
+
+  it('undo works under StrictMode, as in the development server', () => {
+    const awareness = fakeAwareness();
+    render(
+      <StrictMode>
+        <TooltipProvider>
+          <WhiteboardPane
+            doc={doc}
+            awareness={awareness as unknown as Awareness}
+            readOnly={false}
+            selfId="me"
+          />
+        </TooltipProvider>
+      </StrictMode>,
+    );
+    const pane = screen.getByRole('application');
+    const canvas = pane.querySelector('canvas');
+    if (!canvas) throw new Error('canvas missing');
+    const ta = typeNewText(pane, canvas, 'Strict');
+    key(ta, 'Enter', { ctrlKey: true });
+    expect(texts()).toHaveLength(1);
+    const undoButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Undo' });
+    expect(undoButton.disabled).toBe(false);
+    fireEvent.click(undoButton);
+    expect(shapes()).toHaveLength(0);
   });
 
   it('Ctrl+Z undoes the committed text', () => {

@@ -6,8 +6,8 @@ import {
   LANGUAGES,
 } from '@synclab/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, UserPlus, Users } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Download, Play, UserPlus, Users } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Group,
   Panel,
@@ -29,7 +29,11 @@ import { Select } from '../components/ui/Select';
 import { Spinner } from '../components/ui/Spinner';
 import { Banner, ConnectionPill, StatusChip } from '../components/ui/Status';
 import { useUi } from '../app/ui-store';
+import { MOD, useHotkeys } from '../lib/hotkeys';
+import { DESKTOP_QUERY, useMediaQuery } from '../lib/media';
 import { toast } from '../lib/toast';
+import { ConsolePane } from '../room/console/ConsolePane';
+import { isFinal, useExecutionEvents, useExecutions, useRunCode } from '../room/executions';
 import {
   useConnectionState,
   usePresence,
@@ -138,12 +142,44 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [view, setView] = useState<View>('split');
-  const [mobileTab, setMobileTab] = useState<'editor' | 'board'>('editor');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'board' | 'console'>('editor');
   const editorPanel = useRef<PanelImperativeHandle | null>(null);
+  const consolePanel = useRef<PanelImperativeHandle | null>(null);
+  const consoleLayout = useDefaultLayout({ id: 'synclab-room-console', storage: localStorage });
   const boardPanel = useRef<PanelImperativeHandle | null>(null);
   const layout = useDefaultLayout({ id: 'synclab-room-panes', storage: localStorage });
   const readOnly = role === 'viewer';
   const text = useMemo(() => conn.doc.getText('monaco'), [conn]);
+  // Only one layout is mounted, so there is one editor and one whiteboard on the page.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+
+  // Code execution: history (kept live by pushed events), input and the Run action.
+  const executions = useExecutions(room.id);
+  useExecutionEvents(conn, room.id);
+  const runCode = useRunCode(room.id);
+  const [stdin, setStdin] = useState('');
+  // null follows the newest run; picking one from the history pins it.
+  const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const runs = useMemo(() => executions.data ?? [], [executions.data]);
+  const myRunActive = runs.some((r) => r.ranBy.id === me.id && !isFinal(r));
+  const { mutate: startRun, isPending: runPending } = runCode;
+  const run = useCallback(() => {
+    if (readOnly || runPending) return;
+    setSelectedRun(null);
+    setMobileTab('console');
+    consolePanel.current?.expand();
+    startRun(
+      { language, source: text.toJSON(), stdin },
+      {
+        onError: (err) => {
+          toast(err instanceof ApiError ? err.message : 'Could not start the run. Try again.', {
+            tone: 'danger',
+          });
+        },
+      },
+    );
+  }, [readOnly, runPending, startRun, language, text, stdin]);
+  useHotkeys([{ key: 'enter', mod: true, whileTyping: true, handler: run }]);
 
   // Announce ourselves; the server replaces this with the verified identity.
   useEffect(() => {
@@ -265,8 +301,20 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         language={language}
         readOnly={readOnly}
         prefs={prefs}
+        onRun={run}
       />
     </Suspense>
+  );
+  const consolePane = (
+    <ConsolePane
+      runs={runs}
+      selectedJobId={selectedRun}
+      onSelect={setSelectedRun}
+      stdin={stdin}
+      onStdinChange={setStdin}
+      readOnly={readOnly}
+      selfId={me.id}
+    />
   );
   const board = (
     <Suspense fallback={<PaneSpinner label="Loading whiteboard" />}>
@@ -310,6 +358,18 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
               ]}
             />
           </div>
+          {!readOnly && (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Play size={14} strokeWidth={2} />}
+              loading={runPending || myRunActive}
+              onClick={run}
+              title={`Run (${MOD}+Enter)`}
+            >
+              Run
+            </Button>
+          )}
           <Select<Language>
             label="Language"
             size="sm"
@@ -318,14 +378,17 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
             onChange={setLanguage}
             options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
           />
-          <IconButton
-            label="Download code"
-            onClick={() => {
-              download(text.toJSON(), language);
-            }}
-          >
-            <Download size={16} strokeWidth={1.5} />
-          </IconButton>
+          {/* On phones the header keeps room for the title; Download is in the command palette. */}
+          <span className="hidden sm:inline-flex">
+            <IconButton
+              label="Download code"
+              onClick={() => {
+                download(text.toJSON(), language);
+              }}
+            >
+              <Download size={16} strokeWidth={1.5} />
+            </IconButton>
+          </span>
           <IconButton
             label="Members"
             onClick={() => {
@@ -337,7 +400,6 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
           {room.role === 'owner' && (
             <Button
               size="sm"
-              variant="primary"
               onClick={() => {
                 setInviteOpen(true);
               }}
@@ -384,60 +446,80 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
       <main className="min-h-0 flex-1">
         {!synced ? (
           <PaneSpinner label="Syncing room" />
-        ) : (
-          <>
-            <div className="hidden h-full md:block">
-              <Group
-                orientation="horizontal"
-                defaultLayout={layout.defaultLayout}
-                onLayoutChanged={layout.onLayoutChanged}
-                className="h-full"
+        ) : desktop ? (
+          <div className="h-full">
+            <Group
+              orientation="horizontal"
+              defaultLayout={layout.defaultLayout}
+              onLayoutChanged={layout.onLayoutChanged}
+              className="h-full"
+            >
+              <Panel
+                id="editor"
+                panelRef={editorPanel}
+                defaultSize="55%"
+                minSize="20%"
+                collapsible
+                collapsedSize="0%"
               >
-                <Panel
-                  id="editor"
-                  panelRef={editorPanel}
-                  defaultSize="55%"
-                  minSize="20%"
-                  collapsible
-                  collapsedSize="0%"
+                <Group
+                  orientation="vertical"
+                  defaultLayout={consoleLayout.defaultLayout}
+                  onLayoutChanged={consoleLayout.onLayoutChanged}
+                  className="h-full"
                 >
-                  <section aria-label="Code editor" className="h-full bg-surface">
-                    {editor}
-                  </section>
-                </Panel>
-                <Separator className="w-px bg-separator outline-none transition-colors hover:bg-accent-text" />
-                <Panel
-                  id="board"
-                  panelRef={boardPanel}
-                  defaultSize="45%"
-                  minSize="20%"
-                  collapsible
-                  collapsedSize="0%"
-                >
-                  <section aria-label="Whiteboard" className="h-full">
-                    {board}
-                  </section>
-                </Panel>
-              </Group>
+                  <Panel id="code" defaultSize="70%" minSize="25%">
+                    <section aria-label="Code editor" className="h-full bg-surface">
+                      {editor}
+                    </section>
+                  </Panel>
+                  <Separator className="h-px bg-separator outline-none transition-colors hover:bg-accent-text" />
+                  <Panel
+                    id="console"
+                    panelRef={consolePanel}
+                    defaultSize="30%"
+                    minSize="12%"
+                    collapsible
+                    collapsedSize="0%"
+                  >
+                    {consolePane}
+                  </Panel>
+                </Group>
+              </Panel>
+              <Separator className="w-px bg-separator outline-none transition-colors hover:bg-accent-text" />
+              <Panel
+                id="board"
+                panelRef={boardPanel}
+                defaultSize="45%"
+                minSize="20%"
+                collapsible
+                collapsedSize="0%"
+              >
+                <section aria-label="Whiteboard" className="h-full">
+                  {board}
+                </section>
+              </Panel>
+            </Group>
+          </div>
+        ) : (
+          <div className="flex h-full flex-col">
+            <div className="flex justify-center border-b border-separator py-2">
+              <SegmentedControl<'editor' | 'board' | 'console'>
+                label="Show"
+                size="sm"
+                value={mobileTab}
+                onChange={setMobileTab}
+                segments={[
+                  { value: 'editor', label: 'Code' },
+                  { value: 'console', label: 'Console' },
+                  { value: 'board', label: 'Whiteboard' },
+                ]}
+              />
             </div>
-            <div className="flex h-full flex-col md:hidden">
-              <div className="flex justify-center border-b border-separator py-2">
-                <SegmentedControl<'editor' | 'board'>
-                  label="Show"
-                  size="sm"
-                  value={mobileTab}
-                  onChange={setMobileTab}
-                  segments={[
-                    { value: 'editor', label: 'Code' },
-                    { value: 'board', label: 'Whiteboard' },
-                  ]}
-                />
-              </div>
-              <div className="min-h-0 flex-1 bg-surface">
-                {mobileTab === 'editor' ? editor : board}
-              </div>
+            <div className="min-h-0 flex-1 bg-surface">
+              {mobileTab === 'editor' ? editor : mobileTab === 'board' ? board : consolePane}
             </div>
-          </>
+          </div>
         )}
       </main>
 

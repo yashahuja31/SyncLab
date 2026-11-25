@@ -30,6 +30,8 @@ export function useHotkeys(hotkeys: Hotkey[]): void {
       for (const h of ref.current) {
         const modPressed = isMac ? event.metaKey : event.ctrlKey;
         if (event.key.toLowerCase() !== h.key || (h.mod ?? false) !== modPressed) continue;
+        // Something closer to the focus (Monaco, the whiteboard text box) already handled it.
+        if (event.defaultPrevented) continue;
         if (!h.whileTyping && isTyping(event.target)) continue;
         event.preventDefault();
         h.handler(event);
