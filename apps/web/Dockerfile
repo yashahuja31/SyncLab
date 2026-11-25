@@ -18,6 +18,11 @@ COPY apps/web apps/web
 RUN npm run build -w @synclab/shared && npm run build -w @synclab/web
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+# The base image lags behind Alpine's security fixes: upgrade its packages, then drop back to
+# the unprivileged nginx user.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 ENV CLERK_CSP_HOSTS=
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html

@@ -77,7 +77,7 @@ services:
       [
         'sh',
         '-c',
-        'npx prisma migrate deploy --config prisma.config.mjs && node dist/scripts/seed.js',
+        'node /app/node_modules/prisma/build/index.js migrate deploy --config prisma.config.mjs && node dist/scripts/seed.js',
       ]
     depends_on:
       postgres:
@@ -93,6 +93,9 @@ services:
       dockerfile: apps/worker/Dockerfile
     image: synclab/worker:local
     restart: unless-stopped
+    # On SIGTERM the worker finishes running jobs (compile + run timeouts + 30 s) before exiting;
+    # Docker's default 10 s grace period would kill them mid-run.
+    stop_grace_period: 70s
     env_file: .env
     environment:
       <<: *app-env

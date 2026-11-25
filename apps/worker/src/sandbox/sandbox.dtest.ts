@@ -40,6 +40,19 @@ const run = (language: Language, source: string, stdin = ''): Promise<ExecutionO
   return executor.execute(`dtest-${String(jobCounter)}`, job(language, source, stdin));
 };
 
+/**
+ * Memory bombs get the production time limit: on a busy machine, filling 256 MB at 0.5 CPU can take
+ * longer than the 3 s used elsewhere, and the run would then end at the time limit first.
+ */
+const memoryExecutor = new Executor(
+  new Sandbox(docker),
+  loadWorkerConfig({ REDIS_URL: 'redis://unused:6379', COMPILE_TIMEOUT_MS: '20000' }),
+);
+const runUntilMemoryLimit = (language: Language, source: string): Promise<ExecutionOutcome> => {
+  jobCounter += 1;
+  return memoryExecutor.execute(`dtest-${String(jobCounter)}`, job(language, source));
+};
+
 async function sandboxContainers(): Promise<number> {
   const list = await docker.listContainers({
     all: true,
@@ -266,7 +279,7 @@ describe('every language', () => {
 
 describe('hostile programs are contained', () => {
   it('memory bomb: stopped at the memory limit', async () => {
-    const o = await run(
+    const o = await runUntilMemoryLimit(
       'python',
       'chunks = []\nwhile True:\n    chunks.append(bytearray(16 * 1024 * 1024))\n',
     );
@@ -282,7 +295,7 @@ describe('hostile programs are contained', () => {
       '  for (;;) { char* p = new char[16 << 20]; std::memset(p, 1, 16 << 20); keep.push_back(p); }',
       '}',
     ].join('\n');
-    expect((await run('cpp', src)).status).toBe('memory_limit');
+    expect((await runUntilMemoryLimit('cpp', src)).status).toBe('memory_limit');
   });
 
   it('fork bomb: the process limit holds and the run ends at the time limit', async () => {

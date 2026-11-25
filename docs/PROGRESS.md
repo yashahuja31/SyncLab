@@ -14,8 +14,8 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 | 5     | Editor workspace      | done    |
 | 6     | Whiteboard            | done    |
 | 7     | Execution engine      | done    |
-| 8     | Hardening             | next    |
-| 9     | Verification          | pending |
+| 8     | Hardening             | done    |
+| 9     | Verification          | next    |
 | 10    | Release               | pending |
 
 ## Phase 0: Foundation (done)
@@ -192,6 +192,18 @@ Requested by the user after Phase 7.
 - Ten languages (D39): Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust and PHP on eight runtime images (tag 1.1.0). In a one-file room, switching language keeps each language's code in the room and loads the template the first time.
 - Found by the new tests and fixed: the worker failed on some long paths the API accepted (path limit now 180); the file panel could create paths a run could not send; file text and drafts without a file were not bounded by the file cap; a run that finished before its "running" notice was handled had its result pushed twice (this made an integration test flaky).
 - Verified: typecheck, lint and format clean; 665/665 tests in 63 files for this commit (671/671 with the uncommitted Phase 8 work), coverage 90.8% lines, 79.3% branches; `npm run test:sandbox` 30/31 after the language change: the Python memory bomb ended at the 3 s time limit before reaching the memory limit, then passed 3/3 run alone (it is sensitive to machine load; an earlier run under memory pressure failed it the same way and also hung once in the C++ project test, which passed on rerun). Every language test passed (starter templates, compile errors, multi-file projects); Postman 111/111 assertions across 56 requests against the rebuilt stack.
+
+## Phase 8: Hardening (done)
+
+- Sandbox under attack: `sandbox.dtest.ts` runs hostile programs in real containers (memory bombs in Python and C++, fork bombs, network access, writes to the root filesystem, privilege checks, huge output, a compile bomb, reading past the input) and checks after every test that no sandbox container is left. The memory-bomb tests use the production time limit so a busy machine cannot make them end at the time limit first.
+- Security review: `docs/SECURITY.md` has the threat model, every sandbox control, the hostile-program results, the OWASP Top 10 (2021) mapping, CSRF, WebSocket and secrets handling, and the scan results.
+- Scans (2026-11-25): `npm audit --audit-level=high` 0 vulnerabilities; Trivy HIGH/CRITICAL (fixable) clean on all 11 images (server, worker, web and 8 runtimes) after slimming the C# image (D40). CI builds and scans every runtime image and runs the sandbox tests.
+- Metrics: Prometheus `GET /metrics` on the server (requests and latency by route pattern, WebSocket connections, loaded rooms, queued and refused runs, outcomes, process metrics; not routed by Caddy, not in the OpenAPI document) and on the worker (`METRICS_PORT`, runs by language and outcome, run time, failures, active jobs, reaped containers).
+- Images: Alpine packages upgraded at build time; npm, npx, corepack and yarn removed where only `node` runs (D40).
+- Graceful shutdown: the worker gets a 70 s stop grace period. Checked against the running stack: stopping the worker during a 6 s Python run waited for it (7.4 s), the run ended `success` with all its output, and no sandbox container was left.
+- Fixed: a run that finished before its "running" notice was handled had its result pushed twice (it made an integration test flaky; committed with the feature work).
+
+Verified: typecheck, lint and format clean; 671/671 tests in 65 files, coverage 89.5% statements, 90.8% lines, 79.5% branches; `npm run test:sandbox` 31/31; Postman 111/111 assertions across 56 requests against the stack rebuilt from this tree.
 
 ## Resuming
 

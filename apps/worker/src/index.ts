@@ -4,6 +4,7 @@ import Docker from 'dockerode';
 import { pino } from 'pino';
 import { loadWorkerConfig } from './config.js';
 import { Executor, maxJobMs } from './execute.js';
+import { WorkerMetrics } from './metrics.js';
 import { reapOrphans } from './sandbox/reaper.js';
 import { Sandbox } from './sandbox/sandbox.js';
 
@@ -19,12 +20,17 @@ async function main(): Promise<void> {
   log.info('worker connected to docker');
 
   const executor = new Executor(new Sandbox(docker), config);
+  const metrics = new WorkerMetrics();
+  const metricsServer = metrics.listen(config.METRICS_PORT);
   const longest = maxJobMs(config) + JOB_SLACK_MS;
 
   const reap = async () => {
     try {
       const removed = await reapOrphans(docker, longest);
-      if (removed > 0) log.warn({ removed }, 'removed orphaned sandbox containers');
+      if (removed > 0) {
+        metrics.reaped.inc(removed);
+        log.warn({ removed }, 'removed orphaned sandbox containers');
+      }
     } catch (err) {
       log.error({ err }, 'orphan reaper failed');
     }
@@ -35,12 +41,22 @@ async function main(): Promise<void> {
   const worker = new Worker<unknown, ExecutionOutcome>(
     EXECUTION_QUEUE,
     async (job) => {
-      const outcome = await executor.execute(job.id ?? 'unknown', job.data);
-      log.info(
-        { jobId: job.id, status: outcome.status, durationMs: outcome.durationMs },
-        'job finished',
-      );
-      return outcome;
+      metrics.active.inc();
+      try {
+        const outcome = await executor.execute(job.id ?? 'unknown', job.data);
+        const language = (job.data as { language?: unknown }).language;
+        metrics.record(typeof language === 'string' ? language : 'unknown', outcome);
+        log.info(
+          { jobId: job.id, status: outcome.status, durationMs: outcome.durationMs },
+          'job finished',
+        );
+        return outcome;
+      } catch (err) {
+        metrics.failures.inc();
+        throw err;
+      } finally {
+        metrics.active.dec();
+      }
     },
     {
       connection: { url: config.REDIS_URL, maxRetriesPerRequest: null },
@@ -70,6 +86,7 @@ async function main(): Promise<void> {
     const force = setTimeout(() => process.exit(1), longest);
     force.unref();
     await worker.close();
+    metricsServer?.close();
     process.exit(0);
   };
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

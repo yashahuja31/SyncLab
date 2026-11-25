@@ -21,7 +21,9 @@ RUN npm ci --omit=dev --workspace @synclab/shared --workspace @synclab/worker \
   && npm cache clean --force
 
 FROM node:24-alpine AS runtime
-RUN apk add --no-cache tini
+# Patched OS packages; npm, npx, corepack and yarn are removed (unused at run time, and their
+# bundled packages carried CVEs).
+RUN apk upgrade --no-cache && apk add --no-cache tini   && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

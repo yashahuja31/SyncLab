@@ -25,7 +25,8 @@ import { roomsRoutes } from './modules/rooms/rooms.routes.js';
 import { RoomsService } from './modules/rooms/rooms.service.js';
 import { YjsPersistence } from './modules/sync/persistence.js';
 import { syncRoutes } from './modules/sync/sync.routes.js';
-import { SyncServer } from './modules/sync/sync-server.js';
+import { SyncServer, type SyncStats } from './modules/sync/sync-server.js';
+import { ServerMetrics } from './lib/metrics.js';
 import { executionsRoutes } from './modules/executions/executions.routes.js';
 import { ExecutionsService } from './modules/executions/executions.service.js';
 import { TicketStore } from './modules/sync/tickets.js';
@@ -60,7 +61,7 @@ export type BuiltApp = { app: FastifyInstance; services: Services; markShuttingD
 
 const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
 
-function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
+function createServices(deps: AppDeps, log: FastifyBaseLogger, metrics: ServerMetrics): Services {
   const tokens = createAccessTokenService(deps.config.jwtSecret, deps.config.accessTokenTtlSec);
   const auth = new AuthService(deps.db, deps.config, tokens);
   const tickets = new TicketStore(deps.redis, deps.config.wsTicketTtlSec);
@@ -88,6 +89,17 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger): Services {
         sync.events.broadcast(roomId, event);
       },
       log,
+      metrics: {
+        queued: (language) => {
+          metrics.executionsQueued.inc({ language });
+        },
+        refused: (reason) => {
+          metrics.executionsRefused.inc({ reason });
+        },
+        finished: (status) => {
+          metrics.executionResults.inc({ status });
+        },
+      },
     }),
     tokens,
     auth,
@@ -212,7 +224,15 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   });
   await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
 
-  const services = createServices(deps, app.log);
+  let syncStats: () => SyncStats = () => ({
+    activeRooms: 0,
+    syncConnections: 0,
+    eventsConnections: 0,
+  });
+  const metrics = new ServerMetrics(() => syncStats());
+  metrics.instrument(app);
+  const services = createServices(deps, app.log, metrics);
+  syncStats = () => services.sync.stats();
   services.sync.attach(app.server);
   app.addHook('preClose', async () => {
     await services.sync.shutdown();

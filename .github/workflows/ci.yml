@@ -67,3 +67,36 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+
+  sandbox:
+    name: Sandbox (real and hostile programs in Docker)
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run runtimes:build
+      - run: npm run test:sandbox
+      - name: No sandbox containers left behind
+        run: test -z "$(docker ps -aq --filter label=synclab=sandbox)"
+
+  scan-runtimes:
+    name: Scan sandbox runtime images
+    runs-on: ubuntu-latest
+    needs: checks
+    strategy:
+      matrix:
+        language: [cpp, python, javascript, java, go, rust, csharp, php]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f runtimes/${{ matrix.language }}/Dockerfile -t synclab-runtime-${{ matrix.language }}:ci runtimes
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: synclab-runtime-${{ matrix.language }}:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

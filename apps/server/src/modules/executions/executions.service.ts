@@ -54,6 +54,11 @@ export type ExecutionsDeps = {
   /** Push an event to every member of a room connected to this instance. */
   broadcast: (roomId: string, event: RoomEvent) => void;
   log: { warn: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
+  metrics?: {
+    queued: (language: string) => void;
+    refused: (reason: 'run_in_progress' | 'room_queue_full') => void;
+    finished: (status: string) => void;
+  };
 };
 
 const RUNNER_FAILED = 'The runner stopped before your program finished. Try running it again.';
@@ -128,9 +133,11 @@ export class ExecutionsService {
       String(this.slotTtlMs),
     );
     if (admitted === 1) {
+      this.deps.metrics?.refused('run_in_progress');
       throw conflict('Your previous run is still going. Wait for it to finish.', 'run_in_progress');
     }
     if (admitted === 2) {
+      this.deps.metrics?.refused('room_queue_full');
       throw new AppError(
         429,
         'room_queue_full',
@@ -173,6 +180,7 @@ export class ExecutionsService {
       await this.release(jobId, roomId, userId);
       throw err;
     }
+    this.deps.metrics?.queued(input.language);
     void this.deps.rooms.touch(roomId).catch(() => undefined);
     return { jobId };
   }
@@ -217,7 +225,9 @@ export class ExecutionsService {
   private async finish(jobId: string): Promise<void> {
     try {
       const job = await this.push(jobId);
-      if (job) await this.release(jobId, job.data.roomId, job.data.userId);
+      if (!job) return;
+      this.deps.metrics?.finished(this.toExecution(job).status);
+      await this.release(jobId, job.data.roomId, job.data.userId);
     } catch (err) {
       this.deps.log.error({ err, jobId }, 'could not publish an execution result');
     }

@@ -219,3 +219,7 @@ flowchart LR
 - `GET /ready`: readiness. Checks Postgres and Redis with a 2 s timeout each, and returns 503 while shutting down.
 - Logs: pino JSON with a request id. An incoming `x-request-id` is honoured if well formed and echoed back in the response.
 - Graceful shutdown on SIGTERM/SIGINT: mark not ready, stop accepting requests, close sockets, disconnect from Postgres and Redis, force exit after 10 s.
+- Metrics (Prometheus text format):
+  - API: `GET /metrics` on the server port. Caddy does not route it, so only the internal network can scrape it. Requests and latency by method and route pattern, WebSocket connections by channel, room documents in memory, queued and refused runs, finished runs seen by the instance, and the Node process metrics (`synclab_server_*`).
+  - Worker: `GET /metrics` on `METRICS_PORT` (9465, `0` disables it), inside the backend network. Runs by language and outcome, program run time, infrastructure failures, active jobs, reaped containers, and the process metrics (`synclab_worker_*`).
+- Worker shutdown: on SIGTERM the worker stops taking jobs and waits for running ones to finish (up to the longest possible job), then exits. A job cut short by a hard kill is failed as stalled (D35), and its container is removed by the reaper on the next start.

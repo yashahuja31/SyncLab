@@ -56,7 +56,7 @@ case "$mode" in
     finish_compile
     ;;
   compile-csharp)
-    dotnet /opt/csharp/csc.dll -nologo -optimize+ -langversion:latest -target:exe \
+    dotnet /opt/csharp/roslyn/csc.dll -nologo -optimize+ -langversion:latest -target:exe \
       @/opt/csharp/references.rsp -out:/tmp/job/out/main.dll "$@" 1>&2
     cp /opt/csharp/main.runtimeconfig.json /tmp/job/out/
     finish_compile
