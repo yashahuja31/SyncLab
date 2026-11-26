@@ -1,6 +1,6 @@
 {
   "name": "@synclab/server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -24,7 +24,7 @@
     "@fastify/swagger-ui": "6.1.5",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@synclab/shared": "0.1.0",
+    "@synclab/shared": "1.0.0",
     "argon2": "0.45.2",
     "bullmq": "6.7.8",
     "fastify": "5.12.8",

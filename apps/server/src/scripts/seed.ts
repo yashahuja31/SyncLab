@@ -5,7 +5,7 @@ import { hashPassword } from '../modules/auth/password.js';
 import { newInviteCode } from '../modules/auth/tokens.js';
 import { binarySearchSketch, createSeedDocState, DEMO_CODE } from './seed-doc.js';
 
-/** Demo accounts for evaluation. Their shared password is documented in README and docs/DEMO.md. */
+/** Demo accounts for evaluation. Their password is documented in README.md and docs/DEPLOYMENT.md. */
 const DEMO_USERS = [
   { username: 'ada', displayName: 'Ada Lovelace', avatarColor: 0 },
   { username: 'grace', displayName: 'Grace Hopper', avatarColor: 3 },

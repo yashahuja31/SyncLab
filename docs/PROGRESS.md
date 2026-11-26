@@ -1,6 +1,6 @@
 # Progress
 
-Read this first when resuming work. Each phase ends with typecheck, lint and tests green, an update here, and one conventional commit.
+SyncLab 1.0.0 is released (all phases done). Read this first when resuming work. Each phase ends with typecheck, lint and tests green, an update here, and one conventional commit.
 
 ## Status
 
@@ -16,7 +16,7 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 | 7     | Execution engine      | done  |
 | 8     | Hardening             | done  |
 | 9     | Verification          | done  |
-| 10    | Release               | next  |
+| 10    | Release               | done  |
 
 ## Phase 0: Foundation (done)
 
@@ -216,6 +216,12 @@ Verified: typecheck, lint and format clean; 671/671 tests in 65 files, coverage 
 - `docs/TESTING.md` describes every suite and the latest results. Final screenshots recaptured (`docs/screenshots/REVIEW.md`).
 
 Verified: typecheck, lint and format clean; 684/684 tests in 66 files, coverage 89.4% statements, 90.7% lines, 79.3% branches; `npm run test:e2e` 19/19 against the rebuilt stack; Postman 111/111 assertions across 56 requests; `/docs` returns 404 and the web image has no source maps.
+
+## Phase 10: Release (done)
+
+- Version 1.0.0 for every package, tagged `v1.0.0`.
+- Release documentation: `README.md` (what SyncLab is, quickstart, where to read on), `docs/DEPLOYMENT.md` (local and HTTPS installs, settings, gVisor, demo accounts, upgrades, backups, operations), `docs/API.md` (REST endpoints, running code, the WebSocket protocols, document layout and close codes; the OpenAPI description already pointed to it), and `CHANGELOG.md`.
+- Found while writing the deployment guide: the migrate service recreates any missing demo account with the known password on every start, so deleting the demo users on a public install was not enough. `.env.example` now documents `SEED_DEMO_DATA` and `SEED_DEMO_PASSWORD`, and the guide says to turn the seed off before going public.
 
 ## Resuming
 

@@ -1,6 +1,6 @@
 {
   "name": "@synclab/web",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,7 @@
     "@clerk/react": "^6.19.5",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
-    "@synclab/shared": "0.1.0",
+    "@synclab/shared": "1.0.0",
     "@tanstack/react-query": "5.108.4",
     "lucide-react": "1.78.0",
     "monaco-editor": "0.57.0",

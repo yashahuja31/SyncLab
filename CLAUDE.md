@@ -14,7 +14,10 @@
 | Unit + integration tests | `npm test`                                                                            |
 | API (Postman/Newman)     | `npm run test:api` (stack must be up on :8088)                                        |
 | Post-phase check         | `/phase-check` (test-writer, then test-runner + api-tester in parallel)               |
-| E2E                      | `npm run test:e2e`                                                                    |
+| E2E (stack on :8088)     | `npm run test:e2e` (`-- --update-snapshots` after an intended visual change)          |
+| Sandbox (real Docker)    | `npm run runtimes:build`, then `npm run test:sandbox`                                 |
+| Benchmark, Lighthouse    | `npm run bench:ws`, `npm run lighthouse` (stack on :8088)                             |
+| Screenshots              | `npm run screenshots` (with `npm run dev` and the demo seed)                          |
 | Prisma                   | `npm run db:migrate -w @synclab/server`, `npm run db:seed -w @synclab/server`         |
 | Full stack               | `cp .env.example .env && docker compose up --build` then open http://localhost:8088   |
 
