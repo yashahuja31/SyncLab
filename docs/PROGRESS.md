@@ -222,6 +222,7 @@ Verified: typecheck, lint and format clean; 684/684 tests in 66 files, coverage 
 - Version 1.0.0 for every package, tagged `v1.0.0`.
 - Release documentation: `README.md` (what SyncLab is, quickstart, where to read on), `docs/DEPLOYMENT.md` (local and HTTPS installs, settings, gVisor, demo accounts, upgrades, backups, operations), `docs/API.md` (REST endpoints, running code, the WebSocket protocols, document layout and close codes; the OpenAPI description already pointed to it), and `CHANGELOG.md`.
 - Found while writing the deployment guide: the migrate service recreates any missing demo account with the known password on every start, so deleting the demo users on a public install was not enough. `.env.example` now documents `SEED_DEMO_DATA` and `SEED_DEMO_PASSWORD`, and the guide says to turn the seed off before going public.
+- Found by building from a fresh clone: `.env.example` did not parse (a comment's literal `\n` had become a real line break before Phase 7, so `cp .env.example .env && docker compose up` failed), and it started with a byte-order mark. Both fixed; a fresh clone with `.env.example` as `.env` builds the server, worker and web images.
 
 ## Resuming
 
