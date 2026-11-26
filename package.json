@@ -30,8 +30,10 @@
     "test:api": "npx --yes newman@6.2.3 run postman/synclab.postman_collection.json -e postman/local.postman_environment.json --reporters cli,json --reporter-json-export test-results/newman.json",
     "icons": "tsx scripts/gen-icons.ts",
     "screenshots:dev": "tsx scripts/capture-dev-screenshots.ts",
-    "screenshots": "tsx scripts/capture-screenshots.ts",
-    "runtimes:build": "tsx scripts/build-runtimes.ts"
+    "screenshots": "tsx --conditions=development scripts/capture-screenshots.ts",
+    "runtimes:build": "tsx scripts/build-runtimes.ts",
+    "bench:ws": "tsx scripts/bench-ws.ts",
+    "lighthouse": "tsx scripts/lighthouse.ts"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

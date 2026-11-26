@@ -23,7 +23,7 @@ import { Link, useParams } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { ApiError } from '../api/client';
 import { keys, usePreferences, useRenameRoom, useRoom } from '../api/queries';
-import { ThemeToggleButton } from '../components/theme/AppearanceControls';
+import { ThemeToggleButton } from '../components/theme/ThemeToggleButton';
 import { AvatarStack } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { buttonClass } from '../components/ui/button-class';
@@ -488,7 +488,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
           {active ? active.path.split('/').join(' / ') : 'No file open'}
         </span>
         {runTarget && active && runTarget.id !== active.id && !readOnly && (
-          <span className="ml-auto shrink-0 truncate text-2xs text-fg-tertiary">
+          <span className="ml-auto shrink-0 truncate text-2xs text-fg-secondary">
             Run uses {runTarget.path}
           </span>
         )}

@@ -207,22 +207,26 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       ),
   });
 
-  await app.register(fastifySwagger, {
-    openapi: {
-      info: {
-        title: 'SyncLab API',
-        description:
-          'REST API for SyncLab. Real-time sync and room events use WebSockets; see docs/API.md.',
-        version: '1.0.0',
+  // The OpenAPI document and Swagger UI list every endpoint and schema. They help in development
+  // and are off in production unless API_DOCS=true.
+  if (deps.config.apiDocs) {
+    await app.register(fastifySwagger, {
+      openapi: {
+        info: {
+          title: 'SyncLab API',
+          description:
+            'REST API for SyncLab. Real-time sync and room events use WebSockets; see docs/API.md.',
+          version: '1.0.0',
+        },
+        components: {
+          securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+        },
+        security: [{ bearerAuth: [] }],
       },
-      components: {
-        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
-      },
-      security: [{ bearerAuth: [] }],
-    },
-    transform: jsonSchemaTransform,
-  });
-  await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
+      transform: jsonSchemaTransform,
+    });
+    await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
+  }
 
   let syncStats: () => SyncStats = () => ({
     activeRooms: 0,

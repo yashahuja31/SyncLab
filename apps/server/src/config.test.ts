@@ -17,6 +17,14 @@ describe('loadConfig', () => {
     expect(c.corsOrigins).toEqual(['http://localhost:3000']);
   });
 
+  it('serves the API docs outside production, and in production only when asked', () => {
+    expect(loadConfig(base).apiDocs).toBe(true);
+    const production = { ...base, NODE_ENV: 'production', COOKIE_SECURE: 'true' };
+    expect(loadConfig(production).apiDocs).toBe(false);
+    expect(loadConfig({ ...production, API_DOCS: 'true' }).apiDocs).toBe(true);
+    expect(loadConfig({ ...base, API_DOCS: 'false' }).apiDocs).toBe(false);
+  });
+
   it('parses comma separated origins and booleans', () => {
     const c = loadConfig({
       ...base,

@@ -5,7 +5,7 @@ import { useAuth } from '../api/auth-store';
 import { useRooms } from '../api/queries';
 import { logout } from '../api/session';
 import { Logo } from '../components/brand/Logo';
-import { ThemeToggleButton } from '../components/theme/AppearanceControls';
+import { ThemeToggleButton } from '../components/theme/ThemeToggleButton';
 import { Avatar } from '../components/ui/Avatar';
 import { IconButton } from '../components/ui/IconButton';
 import { Kbd } from '../components/ui/Kbd';
@@ -48,7 +48,9 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
       trigger={
         <button
           type="button"
-          aria-label={`Account menu for ${user.displayName}`}
+          // With the name shown, the visible text is the button's name (WCAG 2.5.3); the menu
+          // trigger already announces that it opens a menu. The avatar alone needs a label.
+          aria-label={compact ? `Account menu for ${user.displayName}` : undefined}
           className={cx(
             'flex items-center gap-2.5 rounded-sm text-left hover:bg-fill',
             compact ? 'p-1' : 'w-full px-2 py-1.5',
@@ -128,7 +130,7 @@ function SearchButton() {
       onClick={() => {
         open('palette');
       }}
-      className="flex h-8 w-full items-center gap-2 rounded-sm border border-separator bg-surface px-2.5 text-sm text-fg-tertiary hover:border-border-strong"
+      className="flex h-8 w-full items-center gap-2 rounded-sm border border-separator bg-surface px-2.5 text-sm text-fg-secondary hover:border-border-strong"
     >
       <Search size={14} strokeWidth={1.5} />
       <span className="flex-1 text-left">Search</span>

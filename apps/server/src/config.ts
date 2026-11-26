@@ -28,6 +28,8 @@ const EnvSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: int(14),
   WS_TICKET_TTL_SEC: int(30),
   COOKIE_SECURE: bool.default(false),
+  // Interactive API docs at /docs. Off in production unless asked for: they map every endpoint.
+  API_DOCS: bool.optional(),
   CORS_ORIGINS: csv.default(['http://localhost:3000']),
   TRUST_PROXY: bool.default(false),
   BODY_LIMIT_BYTES: int(256 * 1024),
@@ -94,6 +96,8 @@ export type Config = {
   cookieSecure: boolean;
   corsOrigins: string[];
   trustProxy: boolean;
+  /** Serve the OpenAPI document and Swagger UI at /docs. */
+  apiDocs: boolean;
   bodyLimitBytes: number;
   limits: Limits;
   defaultJoinRole: 'editor' | 'viewer';
@@ -130,6 +134,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: e.COOKIE_SECURE,
     corsOrigins: e.CORS_ORIGINS,
     trustProxy: e.TRUST_PROXY,
+    apiDocs: e.API_DOCS ?? e.NODE_ENV !== 'production',
     bodyLimitBytes: e.BODY_LIMIT_BYTES,
     limits: {
       maxMembersPerRoom: e.MAX_MEMBERS_PER_ROOM,

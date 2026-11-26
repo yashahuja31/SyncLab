@@ -45,7 +45,9 @@ export function SegmentedControl<T extends string>({
               'relative flex items-center justify-center gap-1.5 rounded-[8px] font-medium',
               'transition-colors duration-(--dur-fast) ease-standard',
               size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-3 text-sm',
-              selected ? 'text-fg' : 'text-fg-secondary hover:text-fg',
+              // Every label uses the primary text color (the grey track lowers contrast); the
+              // selected one is marked by the raised pill behind it.
+              'text-fg',
             )}
           >
             {selected && (

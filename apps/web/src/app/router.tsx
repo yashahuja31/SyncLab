@@ -11,6 +11,8 @@ const page = (load: () => Promise<{ default: React.ComponentType }>) => async ()
 export const router = createBrowserRouter([
   {
     errorElement: <ErrorPage />,
+    // While the first page's code loads, show the empty, theme-colored canvas (theme-init.js).
+    HydrateFallback: () => null,
     children: [
       { path: '/', lazy: page(() => import('../pages/Landing')) },
       {

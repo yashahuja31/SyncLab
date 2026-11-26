@@ -77,3 +77,7 @@ The capture script now runs real code in the demo room before capturing (a time-
 ### Round 2
 
 All fixes confirmed in the recaptured images.
+
+## Phase 9: final capture (2026-11-25)
+
+Recaptured with `npm run screenshots` after project folders, ten languages and the accessibility fixes; the capture reported no console errors. The workspace now shows the project's file panel beside the editor. Reviewed the workspace at desktop (light and dark) and phone sizes: the file panel, the open-file path, the console with a real run and the whiteboard render as intended, with no overlaps or clipped labels. The colour changes from the accessibility review (readable text in the secondary grey, segmented-control labels in the primary text colour, darker editor line numbers) are visible and consistent across both themes.

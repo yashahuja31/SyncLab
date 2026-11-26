@@ -77,7 +77,7 @@ function Output({ run }: { run: Execution | undefined }) {
         <pre className="whitespace-pre-wrap break-words px-3 py-2 text-danger">{run.stderr}</pre>
       )}
       {run.truncated && (
-        <p className="px-3 pb-2 font-sans text-xs text-fg-tertiary">Output was cut off.</p>
+        <p className="px-3 pb-2 font-sans text-xs text-fg-secondary">Output was cut off.</p>
       )}
       {empty && !run.message && (
         <p className="px-3 py-2 font-sans text-sm text-fg-secondary">

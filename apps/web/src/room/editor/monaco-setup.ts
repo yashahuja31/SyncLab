@@ -41,8 +41,9 @@ function defineTheme(name: ThemeName, accentName: Accent): void {
     colors: {
       'editor.background': t.surface,
       'editor.foreground': t.fg,
-      'editorLineNumber.foreground': hex(t['fg-tertiary'], t.surface),
-      'editorLineNumber.activeForeground': t['fg-secondary'],
+      // Line numbers are read (errors cite them), so they get readable contrast, not the tertiary grey.
+      'editorLineNumber.foreground': hex(t['fg-secondary'], t.surface),
+      'editorLineNumber.activeForeground': t.fg,
       'editor.lineHighlightBackground': hex(t.fill, t.surface),
       'editor.lineHighlightBorder': '#00000000',
       'editorCursor.foreground': accent,

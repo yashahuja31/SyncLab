@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ACCENTS, THEMES } from '@synclab/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { APPEARANCE_KEY } from './appearance';
 
 /** public/theme-init.js runs before first paint; execute it as the browser would. */
@@ -104,5 +105,48 @@ describe('public/theme-init.js', () => {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: 'light' }));
     expect(runInit().theme).toBe('light');
     expect(mm).not.toHaveBeenCalled();
+  });
+
+  it('puts zod in jitless mode before any module runs, keeping other zod settings', () => {
+    const holder = globalThis as { __zod_globalConfig?: Record<string, unknown> };
+    const previous = holder.__zod_globalConfig;
+    holder.__zod_globalConfig = { customError: 'kept' };
+    try {
+      stubSystemDark(false);
+      runInit();
+      expect(holder.__zod_globalConfig).toEqual({ customError: 'kept', jitless: true });
+    } finally {
+      holder.__zod_globalConfig = previous;
+    }
+  });
+
+  it('creates the zod config with jitless on when zod has not loaded yet (the page-load order)', () => {
+    const holder = globalThis as { __zod_globalConfig?: Record<string, unknown> };
+    const previous = holder.__zod_globalConfig;
+    delete holder.__zod_globalConfig;
+    try {
+      stubSystemDark(false);
+      runInit();
+      expect(holder.__zod_globalConfig).toEqual({ jitless: true });
+    } finally {
+      holder.__zod_globalConfig = previous;
+    }
+  });
+
+  it('sets jitless on the same config object the installed zod reads', () => {
+    // zod is already loaded here, so the global holds zod's own config object; the script must
+    // extend it in place rather than swap in a new object zod would never see.
+    const live = z.config();
+    const before = live.jitless;
+    try {
+      stubSystemDark(false);
+      runInit();
+      expect(z.config()).toBe(live);
+      expect(z.config().jitless).toBe(true);
+      expect(z.object({ n: z.number() }).safeParse({ n: 1 }).success).toBe(true);
+      expect(z.object({ n: z.number() }).safeParse({ n: 'x' }).success).toBe(false);
+    } finally {
+      live.jitless = before;
+    }
   });
 });

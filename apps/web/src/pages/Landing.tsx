@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { Logo } from '../components/brand/Logo';
-import { ThemeToggleButton } from '../components/theme/AppearanceControls';
+import { ThemeToggleButton } from '../components/theme/ThemeToggleButton';
 import { buttonClass } from '../components/ui/button-class';
 import { useDocumentTitle } from '../lib/title';
 
@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: 'Write, draw and run together',
-    text: 'Everyone types in the same file and sketches on the same board. One click runs the code, and the output appears for the whole room.',
+    text: 'Everyone edits the same project and sketches on the same board. One click runs the code, and the output appears for the whole room.',
   },
 ];
 
@@ -89,8 +89,8 @@ export default function Landing() {
               Code, sketch and run together.
             </h1>
             <p className="text-base text-fg-secondary md:text-lg">
-              SyncLab is a self-hosted room where your group edits one file in real time, draws on a
-              shared whiteboard, and runs the program in a sealed sandbox. Everyone sees the same
+              SyncLab is a self-hosted room where your group edits a project in real time, draws on
+              a shared whiteboard, and runs the program in a sealed sandbox. Everyone sees the same
               output at the same moment.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">

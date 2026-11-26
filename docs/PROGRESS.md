@@ -4,19 +4,19 @@ Read this first when resuming work. Each phase ends with typecheck, lint and tes
 
 ## Status
 
-| Phase | Title                 | State   |
-| ----- | --------------------- | ------- |
-| 0     | Foundation            | done    |
-| 1     | Accounts and rooms    | done    |
-| 2     | Sync server           | done    |
-| 3     | Design foundations    | done    |
-| 4     | App shell and screens | done    |
-| 5     | Editor workspace      | done    |
-| 6     | Whiteboard            | done    |
-| 7     | Execution engine      | done    |
-| 8     | Hardening             | done    |
-| 9     | Verification          | next    |
-| 10    | Release               | pending |
+| Phase | Title                 | State |
+| ----- | --------------------- | ----- |
+| 0     | Foundation            | done  |
+| 1     | Accounts and rooms    | done  |
+| 2     | Sync server           | done  |
+| 3     | Design foundations    | done  |
+| 4     | App shell and screens | done  |
+| 5     | Editor workspace      | done  |
+| 6     | Whiteboard            | done  |
+| 7     | Execution engine      | done  |
+| 8     | Hardening             | done  |
+| 9     | Verification          | done  |
+| 10    | Release               | next  |
 
 ## Phase 0: Foundation (done)
 
@@ -204,6 +204,18 @@ Requested by the user after Phase 7.
 - Fixed: a run that finished before its "running" notice was handled had its result pushed twice (it made an integration test flaky; committed with the feature work).
 
 Verified: typecheck, lint and format clean; 671/671 tests in 65 files, coverage 89.5% statements, 90.8% lines, 79.5% branches; `npm run test:sandbox` 31/31; Postman 111/111 assertions across 56 requests against the stack rebuilt from this tree.
+
+## Phase 9: Verification (done)
+
+- End to end (Playwright, `npm run test:e2e`, against the Docker stack): two people in one room in real browsers: creating a room, joining with an invite link, live co-editing, a new project file reaching the other person, a sandboxed run that imports it with the output shown to both, a drawing appearing on the other whiteboard, a role change to viewer that stops all writes, language switching in a one-file room, and the theme. The suite signs up its own users once per run and deletes them with their rooms.
+- Accessibility: axe (WCAG 2.0/2.1 A and AA) on the landing, sign-in, sign-up, not-found, rooms, settings and room screens in light and dark. The first run failed on low-contrast text (tertiary grey for readable text, segmented-control labels, editor line numbers) and on the account menu's accessible name; all fixed, and the screens now report no violations of any impact.
+- Visual snapshots of the signed-out screens in both themes (`e2e/__screenshots__`).
+- WebSocket benchmark (`npm run bench:ws`, `bench/results.json`): 32 clients in one room, 500 edits: edit latency p50 7.3 ms, p95 17.4 ms, p99 43.4 ms; join p50 101 ms; 15,500 of 15,500 deliveries.
+- Lighthouse (`npm run lighthouse`, `bench/lighthouse.json`): accessibility, best practices and SEO 100 on the public pages; performance 98 (desktop) and 78 (mobile) for the landing page in the recorded run, varying between runs on this machine. Fixed while measuring: the theme toggle pulled the segmented control and its animation library into every page; zod's code-generation probe tripped the CSP (now jitless, set in `theme-init.js` before any module loads); no `robots.txt`; React Router's missing first-load fallback.
+- Frontend exposure review (`docs/SECURITY.md`, "What the browser can see"): the production build shipped 128 source maps that published the full source, and Swagger UI was public at `/docs`. Source maps are off; the API docs are off in production unless `API_DOCS=true`.
+- `docs/TESTING.md` describes every suite and the latest results. Final screenshots recaptured (`docs/screenshots/REVIEW.md`).
+
+Verified: typecheck, lint and format clean; 684/684 tests in 66 files, coverage 89.4% statements, 90.7% lines, 79.3% branches; `npm run test:e2e` 19/19 against the rebuilt stack; Postman 111/111 assertions across 56 requests; `/docs` returns 404 and the web image has no source maps.
 
 ## Resuming
 

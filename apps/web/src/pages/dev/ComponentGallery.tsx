@@ -20,11 +20,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Logo, LogoMark } from '../../components/brand/Logo';
-import {
-  AccentPicker,
-  ThemeSegmented,
-  ThemeToggleButton,
-} from '../../components/theme/AppearanceControls';
+import { AccentPicker, ThemeSegmented } from '../../components/theme/AppearanceControls';
+import { ThemeToggleButton } from '../../components/theme/ThemeToggleButton';
 import { Avatar, AvatarStack } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog';

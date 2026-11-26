@@ -5,7 +5,8 @@ import { ACCENT_LABELS } from '../../design/tokens';
 import { APPEARANCE_KEY, useAppearance } from '../../theme/appearance';
 import { LogoMark, Logo } from '../brand/Logo';
 import { TooltipProvider } from '../ui/Tooltip';
-import { AccentPicker, ThemeSegmented, ThemeToggleButton } from './AppearanceControls';
+import { AccentPicker, ThemeSegmented } from './AppearanceControls';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 afterEach(cleanup);
 

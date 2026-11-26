@@ -2,13 +2,13 @@ import { Code2, PenTool, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Logo } from '../../components/brand/Logo';
-import { ThemeToggleButton } from '../../components/theme/AppearanceControls';
+import { ThemeToggleButton } from '../../components/theme/ThemeToggleButton';
 
 const POINTS = [
   {
     icon: Code2,
-    title: 'One file, many cursors',
-    text: 'Edits merge as you type, even after a dropped connection.',
+    title: 'One project, many cursors',
+    text: 'Files and folders stay in sync as you type, even after a dropped connection.',
   },
   {
     icon: PenTool,

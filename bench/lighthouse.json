@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-25T18:08:55.696Z",
+  "target": "http://localhost:8088",
+  "lighthouse": "12.6.1",
+  "results": [
+    {
+      "page": "/",
+      "formFactor": "mobile",
+      "performance": 78,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "firstContentfulPaintMs": 3493,
+      "largestContentfulPaintMs": 4032,
+      "totalBlockingTimeMs": 148,
+      "cumulativeLayoutShift": 0
+    },
+    {
+      "page": "/",
+      "formFactor": "desktop",
+      "performance": 98,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "firstContentfulPaintMs": 782,
+      "largestContentfulPaintMs": 884,
+      "totalBlockingTimeMs": 63,
+      "cumulativeLayoutShift": 0.028
+    },
+    {
+      "page": "/login",
+      "formFactor": "mobile",
+      "performance": 70,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "firstContentfulPaintMs": 3233,
+      "largestContentfulPaintMs": 3635,
+      "totalBlockingTimeMs": 522,
+      "cumulativeLayoutShift": 0
+    },
+    {
+      "page": "/login",
+      "formFactor": "desktop",
+      "performance": 75,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "firstContentfulPaintMs": 739,
+      "largestContentfulPaintMs": 851,
+      "totalBlockingTimeMs": 581,
+      "cumulativeLayoutShift": 0
+    }
+  ]
+}

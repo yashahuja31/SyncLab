@@ -71,3 +71,22 @@ describe('health routes', () => {
     expect(res.headers['x-request-id']).toBe('abc-12345678');
   });
 });
+
+describe('API docs', () => {
+  it('are served at /docs when enabled', async () => {
+    built = await buildApp({ ...offlineDeps(), readinessChecks: [] });
+    expect((await built.app.inject({ method: 'GET', url: '/docs/json' })).statusCode).toBe(200);
+  });
+
+  it('do not exist when disabled, as in production', async () => {
+    const deps = offlineDeps();
+    built = await buildApp({
+      ...deps,
+      config: { ...deps.config, apiDocs: false },
+      readinessChecks: [],
+    });
+    for (const url of ['/docs', '/docs/json', '/docs/static/index.html']) {
+      expect((await built.app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
+    }
+  });
+});

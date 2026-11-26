@@ -3,7 +3,6 @@ import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { RadioGroup } from 'radix-ui';
 import { accents, ACCENT_LABELS } from '../../design/tokens';
 import { useAppearance } from '../../theme/appearance';
-import { IconButton } from '../ui/IconButton';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
 const ICON = { size: 14, strokeWidth: 1.5 } as const;
@@ -44,28 +43,6 @@ export function ThemeSegmented({ size = 'md' }: { size?: 'sm' | 'md' }) {
         },
       ]}
     />
-  );
-}
-
-/** Compact toggle for toolbars: cycles light → dark → system. */
-export function ThemeToggleButton() {
-  const theme = useAppearance((s) => s.theme);
-  const setTheme = useAppearance((s) => s.setTheme);
-  const next: Record<ThemePreference, ThemePreference> = {
-    light: 'dark',
-    dark: 'system',
-    system: 'light',
-  };
-  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
-  return (
-    <IconButton
-      label={`Theme: ${theme}. Switch to ${next[theme]}`}
-      onClick={() => {
-        setTheme(next[theme]);
-      }}
-    >
-      <Icon size={16} strokeWidth={1.5} />
-    </IconButton>
   );
 }
 

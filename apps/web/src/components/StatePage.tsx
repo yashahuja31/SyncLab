@@ -35,7 +35,7 @@ export function StatePage({
           {icon}
         </span>
         <div className="flex flex-col gap-2">
-          {code && <p className="font-mono text-xs tabular-nums text-fg-tertiary">{code}</p>}
+          {code && <p className="font-mono text-xs tabular-nums text-fg-secondary">{code}</p>}
           <h1 className="text-xl font-semibold text-fg">{title}</h1>
           <div className="text-sm text-fg-secondary">{children}</div>
         </div>

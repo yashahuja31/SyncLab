@@ -31,7 +31,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // No source maps in the shipped build: they would publish the full original source.
+    sourcemap: false,
     chunkSizeWarningLimit: 4096,
   },
 });
