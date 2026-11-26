@@ -1,54 +1,54 @@
 {
-  "date": "2026-11-25T18:08:55.696Z",
+  "date": "2026-11-26T07:53:12.299Z",
   "target": "http://localhost:8088",
   "lighthouse": "12.6.1",
   "results": [
     {
       "page": "/",
       "formFactor": "mobile",
-      "performance": 78,
+      "performance": 77,
       "accessibility": 100,
       "best-practices": 100,
       "seo": 100,
-      "firstContentfulPaintMs": 3493,
-      "largestContentfulPaintMs": 4032,
-      "totalBlockingTimeMs": 148,
-      "cumulativeLayoutShift": 0
+      "firstContentfulPaintMs": 3416,
+      "largestContentfulPaintMs": 4462,
+      "totalBlockingTimeMs": 106,
+      "cumulativeLayoutShift": 0.028
     },
     {
       "page": "/",
       "formFactor": "desktop",
-      "performance": 98,
+      "performance": 99,
       "accessibility": 100,
       "best-practices": 100,
       "seo": 100,
-      "firstContentfulPaintMs": 782,
-      "largestContentfulPaintMs": 884,
-      "totalBlockingTimeMs": 63,
-      "cumulativeLayoutShift": 0.028
+      "firstContentfulPaintMs": 705,
+      "largestContentfulPaintMs": 897,
+      "totalBlockingTimeMs": 0,
+      "cumulativeLayoutShift": 0.024
     },
     {
       "page": "/login",
       "formFactor": "mobile",
-      "performance": 70,
+      "performance": 85,
       "accessibility": 100,
       "best-practices": 100,
       "seo": 100,
-      "firstContentfulPaintMs": 3233,
-      "largestContentfulPaintMs": 3635,
-      "totalBlockingTimeMs": 522,
+      "firstContentfulPaintMs": 3090,
+      "largestContentfulPaintMs": 3423,
+      "totalBlockingTimeMs": 120,
       "cumulativeLayoutShift": 0
     },
     {
       "page": "/login",
       "formFactor": "desktop",
-      "performance": 75,
+      "performance": 99,
       "accessibility": 100,
       "best-practices": 100,
       "seo": 100,
-      "firstContentfulPaintMs": 739,
-      "largestContentfulPaintMs": 851,
-      "totalBlockingTimeMs": 581,
+      "firstContentfulPaintMs": 706,
+      "largestContentfulPaintMs": 728,
+      "totalBlockingTimeMs": 0,
       "cumulativeLayoutShift": 0
     }
   ]

@@ -177,6 +177,43 @@
   }
 }
 
+/* Landing page: content rises into place as it scrolls into view (transform and opacity only). */
+@keyframes synclab-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes synclab-line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+@layer components {
+  .landing-rise {
+    animation: synclab-rise var(--dur-slow) var(--ease) both;
+  }
+  .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity var(--dur-slow) var(--ease),
+      transform var(--dur-slow) var(--ease);
+  }
+  .reveal[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+  .code-line {
+    animation: synclab-line-in var(--dur) var(--ease) both;
+  }
+  .fade-swap {
+    animation: synclab-fade-in var(--dur) var(--ease);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

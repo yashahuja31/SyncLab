@@ -1,10 +1,40 @@
 import { ArrowRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../api/auth-store';
 import { Logo } from '../components/brand/Logo';
 import { ThemeToggleButton } from '../components/theme/ThemeToggleButton';
 import { buttonClass } from '../components/ui/button-class';
 import { useDocumentTitle } from '../lib/title';
+import { Faq } from './landing/Faq';
+import { LanguageExplorer } from './landing/LanguageExplorer';
+import { Numbers } from './landing/Numbers';
+import { ProductTour } from './landing/ProductTour';
+import { Reveal } from './landing/Reveal';
+import { Sketchpad } from './landing/Sketchpad';
+
+/** Delay for a hero element's entrance (class `landing-rise`), in milliseconds after load. */
+const rise = (delay: number) => ({ style: { animationDelay: `${String(delay)}ms` } });
+
+/** A landing section's heading and introduction, revealed on scroll. */
+function SectionIntro({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Reveal className="flex max-w-2xl flex-col gap-2">
+      <h2 id={id} className="text-xl font-semibold text-fg">
+        {title}
+      </h2>
+      {children && <p className="text-sm text-fg-secondary">{children}</p>}
+    </Reveal>
+  );
+}
 
 const STEPS = [
   {
@@ -85,15 +115,15 @@ export default function Landing() {
       <main>
         <section className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pb-16 pt-12 md:px-8 md:pt-20">
           <div className="flex max-w-2xl flex-col gap-5">
-            <h1 className="text-2xl font-semibold text-fg md:text-3xl">
+            <h1 {...rise(0)} className="landing-rise text-2xl font-semibold text-fg md:text-3xl">
               Code, sketch and run together.
             </h1>
-            <p className="text-base text-fg-secondary md:text-lg">
+            <p {...rise(80)} className="landing-rise text-base text-fg-secondary md:text-lg">
               SyncLab is a self-hosted room where your group edits a project in real time, draws on
               a shared whiteboard, and runs the program in a sealed sandbox. Everyone sees the same
               output at the same moment.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div {...rise(160)} className="landing-rise flex flex-wrap items-center gap-3 pt-1">
               <Link to={authed ? '/rooms' : '/register'} className={buttonClass('primary', 'lg')}>
                 {authed ? 'Open your rooms' : 'Create your first room'}
                 <ArrowRight size={16} strokeWidth={1.5} />
@@ -104,10 +134,11 @@ export default function Landing() {
                 </Link>
               )}
             </div>
-            <p className="text-xs text-fg-secondary">
+            <p {...rise(220)} className="landing-rise text-xs text-fg-secondary">
               MIT licensed · Runs with one docker compose up · Ten languages
             </p>
           </div>
+          {/* No entrance animation: the screenshot is the largest paint, so it shows at once. */}
           <Screenshot />
         </section>
 
@@ -118,13 +149,40 @@ export default function Landing() {
             </h2>
             <ol className="grid gap-8 md:grid-cols-3">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="flex flex-col gap-2">
-                  <span className="font-mono text-sm tabular-nums text-accent-text">0{i + 1}</span>
-                  <h3 className="text-base font-semibold text-fg">{s.title}</h3>
-                  <p className="text-sm text-fg-secondary">{s.text}</p>
+                <li key={s.title}>
+                  <Reveal delay={i * 90} className="flex flex-col gap-2">
+                    <span className="font-mono text-sm tabular-nums text-accent-text">
+                      0{i + 1}
+                    </span>
+                    <h3 className="text-base font-semibold text-fg">{s.title}</h3>
+                    <p className="text-sm text-fg-secondary">{s.text}</p>
+                  </Reveal>
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section aria-labelledby="languages" className="border-t border-separator bg-surface">
+          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
+            <SectionIntro id="languages" title="Start in any of ten languages">
+              Pick a language to see the program a new room starts with, then type a name to see
+              what it prints.
+            </SectionIntro>
+            <Reveal delay={80}>
+              <LanguageExplorer />
+            </Reveal>
+          </div>
+        </section>
+
+        <section aria-labelledby="tour" className="border-t border-separator">
+          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
+            <SectionIntro id="tour" title="A closer look">
+              Real screens from a running SyncLab, beyond the editor and the board.
+            </SectionIntro>
+            <Reveal delay={80}>
+              <ProductTour />
+            </Reveal>
           </div>
         </section>
 
@@ -144,18 +202,69 @@ export default function Landing() {
                 in the interface.
               </p>
             </div>
-            <dl className="flex flex-col">
-              {LIMITS.map(([k, v]) => (
-                <div
-                  key={k}
-                  className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-separator py-3 last:border-b-0"
-                >
-                  <dt className="text-sm font-medium text-fg">{k}</dt>
-                  <dd className="text-sm text-fg-secondary">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <Reveal delay={80}>
+              <dl className="flex flex-col">
+                {LIMITS.map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-separator py-3 last:border-b-0"
+                  >
+                    <dt className="text-sm font-medium text-fg">{k}</dt>
+                    <dd className="text-sm text-fg-secondary">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Reveal>
           </div>
+        </section>
+
+        <section aria-labelledby="sketch" className="border-t border-separator">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:px-8">
+            <SectionIntro id="sketch" title="Try the whiteboard">
+              Every room has a shared board beside the code, for arrays, pointers, trees and plans.
+              Draw on this one to get a feel for it. It is only on your screen: nothing you draw
+              here is saved or sent.
+            </SectionIntro>
+            <Reveal delay={80}>
+              <Sketchpad />
+            </Reveal>
+          </div>
+        </section>
+
+        <section aria-labelledby="numbers" className="border-t border-separator bg-surface">
+          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
+            <SectionIntro id="numbers" title="Measured, not promised">
+              Real-time editing has to feel instant. These figures come from the project’s own
+              benchmark, not from estimates.
+            </SectionIntro>
+            <Reveal delay={80}>
+              <Numbers />
+            </Reveal>
+          </div>
+        </section>
+
+        <section aria-labelledby="faq" className="border-t border-separator">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:px-8">
+            <SectionIntro id="faq" title="Questions" />
+            <Reveal delay={80}>
+              <Faq />
+            </Reveal>
+          </div>
+        </section>
+
+        <section aria-labelledby="start" className="border-t border-separator bg-surface">
+          <Reveal className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-16 md:px-8">
+            <h2 id="start" className="text-xl font-semibold text-fg">
+              Bring your group into one room
+            </h2>
+            <p className="max-w-2xl text-sm text-fg-secondary">
+              Create a room, share the link, and write, draw and run together in a few minutes.
+            </p>
+            <Link to={authed ? '/rooms' : '/register'} className={buttonClass('primary', 'lg')}>
+              {authed ? 'Open your rooms' : 'Create your first room'}
+              <ArrowRight size={16} strokeWidth={1.5} />
+            </Link>
+          </Reveal>
         </section>
       </main>
 

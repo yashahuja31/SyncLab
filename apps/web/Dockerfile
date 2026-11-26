@@ -15,6 +15,8 @@ RUN npm ci --workspace @synclab/shared --workspace @synclab/web --include-worksp
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
+# The landing page shows the measured benchmark (bench/results.json), imported at build time.
+COPY bench/results.json bench/results.json
 RUN npm run build -w @synclab/shared && npm run build -w @synclab/web
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime

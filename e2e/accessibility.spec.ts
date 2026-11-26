@@ -31,6 +31,13 @@ async function audit(page: Page, label: string): Promise<void> {
   ).toEqual([]);
 }
 
+/** Scroll to the bottom in steps so every scroll-revealed section appears, then wait for it. */
+async function revealAll(page: Page): Promise<void> {
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 400);
+  await expect(page.locator('.reveal:not([data-visible="true"])')).toHaveCount(0);
+  await page.waitForTimeout(500); // the reveal transition
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`${theme} theme`, () => {
     test.use({ colorScheme: theme });
@@ -46,6 +53,12 @@ for (const theme of ['light', 'dark'] as const) {
       for (const path of ['/', '/login', '/register', '/no-such-page']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
+        if (path === '/') {
+          // Landing sections fade in as they scroll into view, and axe skips invisible content:
+          // reveal everything and open an answer first.
+          await revealAll(page);
+          await page.getByText('Where is our code kept?').click();
+        }
         await audit(page, `${path} ${theme}`);
       }
       await context.close();

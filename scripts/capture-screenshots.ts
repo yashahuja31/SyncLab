@@ -5,7 +5,7 @@
  *   2. `npm run screenshots` (SCREENSHOT_BASE_URL defaults to http://localhost:3000).
  *
  * Writes docs/screenshots/<screen>-<desktop|phone>-<light|dark>.png, and the landing page hero
- * images apps/web/public/screenshots/app-<light|dark>.png. Fails if any page logs a console error
+ * images apps/web/public/screenshots/app-<light|dark>.png and its tour images tour-<screen>-<theme>.png. Fails if any page logs a console error
  * (except where a screen deliberately shows an error response, e.g. "no access").
  */
 import { mkdirSync } from 'node:fs';
@@ -26,6 +26,8 @@ const VIEWPORTS = [
   { name: 'phone', width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
+/** Screens also published for the landing page's product tour (apps/web/public/screenshots). */
+const TOUR_SHOTS = new Set(['console-history', 'workspace-viewer', 'command-palette', 'members']);
 
 type Shot = {
   name: string;
@@ -254,6 +256,10 @@ async function captureAll(
           });
           if (shot.name === 'workspace' && vp.name === 'desktop') {
             await page.screenshot({ path: resolve(HERO, `app-${theme}.png`) });
+          }
+          // The landing page's product tour shows these screens (real captures, like the hero).
+          if (TOUR_SHOTS.has(shot.name) && vp.name === 'desktop') {
+            await page.screenshot({ path: resolve(HERO, `tour-${shot.name}-${theme}.png`) });
           }
           console.log(`captured ${shot.name} ${vp.name}/${theme}`);
         }

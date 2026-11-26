@@ -2,6 +2,13 @@
 
 All notable changes to SyncLab. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Landing page
+
+- New sections below the original content, which is unchanged: a language explorer with the real starter program of each of the ten languages and what it prints for a name you type; a tour of real screens (run history, viewers, members and roles, the command palette); a small sketchpad to try the whiteboard tools (nothing is saved or sent); the measured benchmark, read from `bench/results.json` at build time; common questions; and a closing call to action.
+- Calm motion: the hero text rises in on load, and sections rise into place as they scroll into view; code lines and answers fade in. Only opacity and transform are animated, and `prefers-reduced-motion` turns it off.
+
 ## 1.0.0 (2026-11-26)
 
 The first release: a self-hosted, room-based workspace where a group edits a project in real time, sketches on a shared whiteboard, and runs the code in a sandbox, with everyone seeing the output.

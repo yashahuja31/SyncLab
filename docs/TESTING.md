@@ -9,7 +9,7 @@ How SyncLab is tested, how to run each suite, and the latest results. Every numb
 | Unit and integration    | `npm test` (coverage: `npm run test:coverage`)              | Postgres and Redis (`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`) | Vitest projects: `shared` (schemas, project paths), `server-unit`, `server-int` (`*.itest.ts`: the real API, sync server and BullMQ against Postgres and Redis), `worker-unit` (executor, tar, capture, outcomes), `web` (jsdom: components, pages, the Yjs project model, uploads, zip) |
 | Sandbox                 | `npm run test:sandbox`                                      | Docker and the runtime images (`npm run runtimes:build`)                                                   | Real programs in real containers: every language's starter template, compile errors, multi-file projects, and hostile programs (memory and fork bombs, network, filesystem, privileges, huge output, compile bomb). No container may be left after any test.                             |
 | API (Postman)           | `npm run test:api`                                          | The Docker stack on :8088                                                                                  | The REST API end to end through the reverse proxy, including a Python project run in the sandbox                                                                                                                                                                                         |
-| End to end (Playwright) | `npm run test:e2e`                                          | The Docker stack on :8088 (or `E2E_BASE_URL`)                                                              | Two people in one room in real browsers: create, invite and join, live co-editing, project files, a sandboxed run seen by both, drawing, a role change to viewer, language switching, theme; accessibility (axe); visual snapshots                                                       |
+| End to end (Playwright) | `npm run test:e2e`                                          | The Docker stack on :8088 (or `E2E_BASE_URL`)                                                              | Two people in one room in real browsers: create, invite and join, live co-editing, project files, a sandboxed run seen by both, drawing, a role change to viewer, language switching, theme; the landing page’s interactive sections; accessibility (axe); visual snapshots              |
 | Accessibility           | part of `npm run test:e2e`                                  | as above                                                                                                   | axe-core with the WCAG 2.0/2.1 A and AA rules on the landing, sign-in, sign-up, not-found, rooms, settings and room screens, in light and dark. Serious and critical violations fail the suite; minor and moderate ones are printed.                                                     |
 | Visual                  | part of `npm run test:e2e`                                  | as above                                                                                                   | Sign-in, sign-up and not-found in light and dark. Baselines live in `e2e/__screenshots__` per platform; refresh with `npm run test:e2e -- --update-snapshots` after an intended change.                                                                                                  |
 | WebSocket benchmark     | `npm run bench:ws`                                          | The Docker stack on :8088 (or `BENCH_BASE_URL`)                                                            | Join time and edit latency for many clients in one room; writes `bench/results.json`                                                                                                                                                                                                     |
@@ -26,10 +26,10 @@ Sign-in and sign-up are limited to `AUTH_RATE_PER_MIN` (10) per IP, so the end-t
 
 | Suite                     | Result                                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
-| Unit and integration      | 684/684 tests in 66 files; coverage 89.4% statements, 79.3% branches, 91.8% functions, 90.7% lines |
+| Unit and integration      | 694/694 tests in 67 files; coverage 89.4% statements, 79.3% branches, 91.8% functions, 90.7% lines |
 | Sandbox (real containers) | 31/31 (2026-11-25)                                                                                 |
 | API (Postman)             | 111/111 assertions across 56 requests                                                              |
-| End to end (Playwright)   | 19/19 (collaboration 7, appearance 2, accessibility 4, visual 6)                                   |
+| End to end (Playwright)   | 22/22 (collaboration 7, landing 3, appearance 2, accessibility 4, visual 6)                        |
 | Static checks             | typecheck, lint (no warnings) and format clean                                                     |
 
 ### WebSocket benchmark (2026-11-25)
@@ -43,18 +43,18 @@ Sign-in and sign-up are limited to `AUTH_RATE_PER_MIN` (10) per IP, so the end-t
 
 15,500 of 15,500 deliveries arrived (none lost), about 1,010 deliveries per second. Full output: `bench/results.json`.
 
-### Lighthouse (2026-11-25)
+### Lighthouse (2026-11-26, after the interactive landing page)
 
 `npm run lighthouse` against the Docker stack (production build behind Caddy), Lighthouse 12.6.1 in Playwright's Chromium:
 
 | Page     | Device  | Performance | Accessibility | Best practices | SEO | FCP   | LCP   | TBT    |
 | -------- | ------- | ----------- | ------------- | -------------- | --- | ----- | ----- | ------ |
-| `/`      | mobile  | 78          | 100           | 100            | 100 | 3.5 s | 4.0 s | 148 ms |
-| `/`      | desktop | 98          | 100           | 100            | 100 | 0.8 s | 0.9 s | 63 ms  |
-| `/login` | mobile  | 70          | 100           | 100            | 100 | 3.2 s | 3.6 s | 522 ms |
-| `/login` | desktop | 75          | 100           | 100            | 100 | 0.7 s | 0.9 s | 581 ms |
+| `/`      | mobile  | 77          | 100           | 100            | 100 | 3.4 s | 4.5 s | 106 ms |
+| `/`      | desktop | 99          | 100           | 100            | 100 | 0.7 s | 0.9 s | 0 ms   |
+| `/login` | mobile  | 85          | 100           | 100            | 100 | 3.1 s | 3.4 s | 120 ms |
+| `/login` | desktop | 99          | 100           | 100            | 100 | 0.7 s | 0.7 s | 0 ms   |
 
-Performance varies between runs on this machine because other work shares the CPU (earlier runs the same day gave 54–55 for `/` on mobile and 83–91 for `/login` on desktop); accessibility, best practices and SEO were 100 in every run after the fixes below. Mobile performance is limited by the app being rendered in the browser: on Lighthouse's throttled phone, the first paint waits for React to load. Pre-rendering the public pages would be the next step.
+Performance varies between runs on this machine because other work shares the CPU (runs on 2026-11-25, before the landing page grew, gave 54–78 for `/` on mobile and 75–91 for `/login` on desktop); accessibility, best practices and SEO were 100 in every run after the fixes below. Mobile performance is limited by the app being rendered in the browser: on Lighthouse's throttled phone, the first paint waits for React to load. Pre-rendering the public pages would be the next step.
 
 Fixed while measuring: the theme toggle loaded the segmented control and its animation library on every page (about 53 KB); zod's code-generation probe was blocked by the CSP and logged a violation (it now runs in jitless mode, set before any module loads); there was no `robots.txt`; React Router warned about a missing first-load fallback.
 
