@@ -9,7 +9,16 @@ import {
   withLanguageExtension,
 } from '@synclab/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, FolderDown, PanelLeft, Play, UserPlus, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bot,
+  Download,
+  FolderDown,
+  PanelLeft,
+  Play,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import type * as Y from 'yjs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -39,6 +48,7 @@ import { useDocumentTitle } from '../lib/title';
 import { toast } from '../lib/toast';
 import { createZip } from '../lib/zip';
 import { ConsolePane } from '../room/console/ConsolePane';
+import { AssistantPane } from '../room/assistant/AssistantPane';
 import { isFinal, useExecutionEvents, useExecutions, useRunCode } from '../room/executions';
 import { FileExplorer } from '../room/files/FileExplorer';
 import { monacoLanguageFor } from '../room/files/languages';
@@ -182,6 +192,7 @@ function writeStored(key: string, value: string): void {
   }
 }
 const openFileKey = (roomId: string) => `synclab:open-file:${roomId}`;
+const assistantPanelKey = (roomId: string) => `synclab:assistant-panel:${roomId}`;
 const FILES_PANEL_KEY = 'synclab:files-panel';
 
 function runnable(entry: FileEntry | null | undefined): FileEntry | null {
@@ -200,7 +211,12 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [view, setView] = useState<View>('split');
-  const [mobileTab, setMobileTab] = useState<'editor' | 'board' | 'console'>('editor');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'board' | 'console' | 'assistant'>(
+    'editor',
+  );
+  const [assistantOpen, setAssistantOpen] = useState(
+    () => readStored(assistantPanelKey(room.id)) === 'open',
+  );
   const editorPanel = useRef<PanelImperativeHandle | null>(null);
   const consolePanel = useRef<PanelImperativeHandle | null>(null);
   const consoleLayout = useDefaultLayout({ id: 'synclab-room-console', storage: localStorage });
@@ -560,6 +576,30 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
       />
     </Suspense>
   );
+  const assistantPane = (
+    <AssistantPane
+      roomId={room.id}
+      userId={me.id}
+      doc={conn.doc}
+      project={project}
+      activeFilePath={active?.path ?? null}
+      canEdit={!readOnly}
+      onApply={(path, content) => {
+        if (readOnly) return;
+        const target = project.files.find((file) => file.path === path);
+        const sharedText = target ? fileText(conn.doc, target.id) : null;
+        if (!sharedText) {
+          toast('That file is no longer in the project', { tone: 'danger' });
+          return;
+        }
+        conn.doc.transact(() => {
+          sharedText.delete(0, sharedText.length);
+          if (content) sharedText.insert(0, content);
+        });
+        toast(`Applied assistant code to ${path}`, { tone: 'success' });
+      }}
+    />
+  );
   const disconnected = synced && (status === 'reconnecting' || status === 'offline');
 
   return (
@@ -575,6 +615,21 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
           </StatusChip>
         )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <IconButton
+            label="Coding assistant"
+            active={desktop ? assistantOpen : mobileTab === 'assistant'}
+            onClick={() => {
+              if (desktop) {
+                const next = !assistantOpen;
+                setAssistantOpen(next);
+                writeStored(assistantPanelKey(room.id), next ? 'open' : 'closed');
+              } else {
+                setMobileTab(mobileTab === 'assistant' ? 'editor' : 'assistant');
+              }
+            }}
+          >
+            <Bot size={16} strokeWidth={1.5} />
+          </IconButton>
           <div className="hidden sm:block">
             <AvatarStack users={presentUsers} size={24} max={4} />
           </div>
@@ -682,83 +737,97 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         </div>
       )}
 
-      <main className="min-h-0 flex-1">
-        {!synced ? (
-          <PaneSpinner label="Syncing room" />
-        ) : desktop ? (
-          <div className="h-full">
-            <Group
-              orientation="horizontal"
-              defaultLayout={layout.defaultLayout}
-              onLayoutChanged={layout.onLayoutChanged}
-              className="h-full"
-            >
-              <Panel
-                id="editor"
-                panelRef={editorPanel}
-                defaultSize="55%"
-                minSize="20%"
-                collapsible
-                collapsedSize="0%"
+      <main className="flex min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1">
+          {!synced ? (
+            <PaneSpinner label="Syncing room" />
+          ) : desktop ? (
+            <div className="h-full">
+              <Group
+                orientation="horizontal"
+                defaultLayout={layout.defaultLayout}
+                onLayoutChanged={layout.onLayoutChanged}
+                className="h-full"
               >
-                <Group
-                  orientation="vertical"
-                  defaultLayout={consoleLayout.defaultLayout}
-                  onLayoutChanged={consoleLayout.onLayoutChanged}
-                  className="h-full"
+                <Panel
+                  id="editor"
+                  panelRef={editorPanel}
+                  defaultSize="55%"
+                  minSize="20%"
+                  collapsible
+                  collapsedSize="0%"
                 >
-                  <Panel id="code" defaultSize="70%" minSize="25%">
-                    <section aria-label="Code editor" className="h-full bg-surface">
-                      {editor}
-                    </section>
-                  </Panel>
-                  <Separator className="h-px bg-separator outline-none transition-colors hover:bg-accent-text" />
-                  <Panel
-                    id="console"
-                    panelRef={consolePanel}
-                    defaultSize="30%"
-                    minSize="12%"
-                    collapsible
-                    collapsedSize="0%"
+                  <Group
+                    orientation="vertical"
+                    defaultLayout={consoleLayout.defaultLayout}
+                    onLayoutChanged={consoleLayout.onLayoutChanged}
+                    className="h-full"
                   >
-                    {consolePane}
-                  </Panel>
-                </Group>
-              </Panel>
-              <Separator className="w-px bg-separator outline-none transition-colors hover:bg-accent-text" />
-              <Panel
-                id="board"
-                panelRef={boardPanel}
-                defaultSize="45%"
-                minSize="20%"
-                collapsible
-                collapsedSize="0%"
-              >
-                <section aria-label="Whiteboard" className="h-full">
-                  {board}
-                </section>
-              </Panel>
-            </Group>
-          </div>
-        ) : (
-          <div className="flex h-full flex-col">
-            <div className="flex justify-center border-b border-separator py-2">
-              <SegmentedControl<'editor' | 'board' | 'console'>
-                label="Show"
-                size="sm"
-                value={mobileTab}
-                onChange={setMobileTab}
-                segments={[
-                  { value: 'editor', label: 'Code' },
-                  { value: 'console', label: 'Console' },
-                  { value: 'board', label: 'Whiteboard' },
-                ]}
-              />
+                    <Panel id="code" defaultSize="70%" minSize="25%">
+                      <section aria-label="Code editor" className="h-full bg-surface">
+                        {editor}
+                      </section>
+                    </Panel>
+                    <Separator className="h-px bg-separator outline-none transition-colors hover:bg-accent-text" />
+                    <Panel
+                      id="console"
+                      panelRef={consolePanel}
+                      defaultSize="30%"
+                      minSize="12%"
+                      collapsible
+                      collapsedSize="0%"
+                    >
+                      {consolePane}
+                    </Panel>
+                  </Group>
+                </Panel>
+                <Separator className="w-px bg-separator outline-none transition-colors hover:bg-accent-text" />
+                <Panel
+                  id="board"
+                  panelRef={boardPanel}
+                  defaultSize="45%"
+                  minSize="20%"
+                  collapsible
+                  collapsedSize="0%"
+                >
+                  <section aria-label="Whiteboard" className="h-full">
+                    {board}
+                  </section>
+                </Panel>
+              </Group>
             </div>
-            <div className="min-h-0 flex-1 bg-surface">
-              {mobileTab === 'editor' ? editor : mobileTab === 'board' ? board : consolePane}
+          ) : (
+            <div className="flex h-full flex-col">
+              <div className="flex justify-center border-b border-separator py-2">
+                <SegmentedControl<'editor' | 'board' | 'console' | 'assistant'>
+                  label="Show"
+                  size="sm"
+                  value={mobileTab}
+                  onChange={setMobileTab}
+                  segments={[
+                    { value: 'editor', label: 'Code' },
+                    { value: 'console', label: 'Console' },
+                    { value: 'board', label: 'Whiteboard' },
+                    { value: 'assistant', label: 'Assistant' },
+                  ]}
+                />
+              </div>
+              <div className="min-h-0 flex-1 bg-surface">
+                {mobileTab === 'editor'
+                  ? editor
+                  : mobileTab === 'board'
+                    ? board
+                    : mobileTab === 'console'
+                      ? consolePane
+                      : assistantPane}
+              </div>
             </div>
-          </div>
+          )}
+        </div>
+        {synced && desktop && assistantOpen && (
+          <aside className="w-[min(36vw,440px)] min-w-[300px] max-w-[440px] shrink-0 border-l border-separator">
+            {assistantPane}
+          </aside>
         )}
       </main>
 

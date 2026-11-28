@@ -1,29 +1,42 @@
-# SyncLab: working notes for Claude Code
+# SyncLab: repository notes for Claude Code
 
-**Read `docs/PROGRESS.md` first.** It says which phase is in progress and how to resume.
+Start with [README.md](README.md) for the current project overview and local setup. [docs/PROGRESS.md](docs/PROGRESS.md) is the historical implementation log; all planned phases are complete.
+
+## Requirements and local development
+
+Use Node.js 24 (`.nvmrc`), npm, and Docker with its daemon running. `npm ci` installs the locked dependencies. Create `.env` from `.env.example` only if it is missing (`if (-not (Test-Path .env)) { Copy-Item .env.example .env }` in PowerShell), then start the local database and cache:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+npm run db:migrate -w @synclab/server
+npm run db:seed -w @synclab/server
+npm run dev
+```
+
+The app opens at http://localhost:3000. Build the sandbox runtime images with `npm run runtimes:build` when testing code execution from the local worker. For complete setup steps and the full Docker Compose mode, see [README.md](README.md).
 
 ## Commands
 
-| Task                     | Command                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| Install                  | `npm install`                                                                         |
-| Dev DB + Redis           | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis` |
-| Dev servers              | `npm run dev` (server :4000, web :3000, worker)                                       |
-| Typecheck                | `npm run typecheck`                                                                   |
-| Lint                     | `npm run lint`                                                                        |
-| Unit + integration tests | `npm test`                                                                            |
-| API (Postman/Newman)     | `npm run test:api` (stack must be up on :8088)                                        |
-| Post-phase check         | `/phase-check` (test-writer, then test-runner + api-tester in parallel)               |
-| E2E (stack on :8088)     | `npm run test:e2e` (`-- --update-snapshots` after an intended visual change)          |
-| Sandbox (real Docker)    | `npm run runtimes:build`, then `npm run test:sandbox`                                 |
-| Benchmark, Lighthouse    | `npm run bench:ws`, `npm run lighthouse` (stack on :8088)                             |
-| Screenshots              | `npm run screenshots` (with `npm run dev` and the demo seed)                          |
-| Prisma                   | `npm run db:migrate -w @synclab/server`, `npm run db:seed -w @synclab/server`         |
-| Full stack               | `cp .env.example .env && docker compose up --build` then open http://localhost:8088   |
+| Task                            | Command                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Install locked dependencies     | `npm ci`                                                                                                 |
+| Start dev Postgres + Redis      | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`                    |
+| Start dev servers               | `npm run dev` (API :4000, web :3000, worker)                                                             |
+| Build                           | `npm run build`                                                                                          |
+| Typecheck / lint / format check | `npm run typecheck`; `npm run lint`; `npm run format:check`                                              |
+| Unit + integration tests        | `npm test` (Postgres and Redis must be running)                                                          |
+| Post-phase review               | `/phase-check` (Claude Code command in `.claude/commands/phase-check.md`)                                |
+| API (Postman/Newman)            | `npm run test:api` (full stack on :8088)                                                                 |
+| E2E                             | `npm run test:e2e` (full stack on :8088); append `-- --update-snapshots` after an intended visual change |
+| Sandbox (real Docker)           | `npm run runtimes:build`, then `npm run test:sandbox`                                                    |
+| Benchmark / Lighthouse          | `npm run bench:ws`; `npm run lighthouse` (full stack on :8088)                                           |
+| Screenshots                     | `npm run screenshots` (dev servers and demo seed; default web URL :3000)                                 |
+| Prisma                          | `npm run db:migrate -w @synclab/server`; `npm run db:seed -w @synclab/server`                            |
+| Full Compose stack              | Copy `.env.example` to `.env`, then `docker compose up --build`; open http://localhost:8088              |
 
-> Recreating services with plain `docker compose up` drops the dev port mappings. Pass both
-> `-f docker-compose.yml -f docker-compose.dev.yml` when you also want tests or `npm run dev` to reach
-> Postgres and Redis.
+> The development override publishes Postgres and Redis on localhost for `npm run dev` and the
+> integration tests. Keep both `-f` options when starting those services. The full Compose stack
+> uses the default file and serves HTTP on port 8088.
 
 ## Rules
 

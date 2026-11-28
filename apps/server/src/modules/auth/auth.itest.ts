@@ -134,6 +134,27 @@ describe('login and lockout', () => {
     expect(res.json()).toMatchObject({ error: { code: 'account_locked' } });
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
   });
+
+  it('counts simultaneous failed attempts toward the lockout threshold', async () => {
+    const user = await registerUser(ctx, 'parallel');
+    await Promise.all(
+      Array.from({ length: 3 }, () =>
+        ctx.app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          payload: { identifier: 'parallel', password: 'wrong-password-attempt' },
+        }),
+      ),
+    );
+
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { identifier: 'parallel', password: user.password },
+    });
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toMatchObject({ error: { code: 'account_locked' } });
+  });
 });
 
 describe('access tokens', () => {

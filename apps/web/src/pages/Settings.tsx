@@ -1,15 +1,16 @@
-import type { Preferences } from '@synclab/shared';
+import type { AssistantConnectionSummary, Preferences } from '@synclab/shared';
 import {
   AVATAR_COLOR_COUNT,
   ChangePasswordRequestSchema,
   PASSWORD_MIN_LENGTH,
 } from '@synclab/shared';
-import { Check } from 'lucide-react';
+import { Bot, Check, Trash2 } from 'lucide-react';
 import { RadioGroup } from 'radix-ui';
 import { lazy, Suspense, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../api/auth-store';
-import { ApiError } from '../api/client';
+import { api, ApiError } from '../api/client';
 import {
   useChangePassword,
   useDeleteAccount,
@@ -36,8 +37,82 @@ import { toast } from '../lib/toast';
 
 const ClerkSecuritySection = lazy(() => import('./settings/ClerkSecuritySection'));
 
-type Tab = 'appearance' | 'editor' | 'account' | 'shortcuts';
-const TABS: Tab[] = ['appearance', 'editor', 'account', 'shortcuts'];
+type Tab = 'appearance' | 'editor' | 'account' | 'assistant' | 'shortcuts';
+const TABS: Tab[] = ['appearance', 'editor', 'account', 'assistant', 'shortcuts'];
+
+function AssistantConnectionsSection() {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState('');
+  const connections = useQuery({
+    queryKey: ['me', 'assistant-connections'],
+    queryFn: () => api<AssistantConnectionSummary[]>('/api/me/assistant-connections'),
+  });
+
+  const remove = async (connection: AssistantConnectionSummary) => {
+    if (
+      !window.confirm(
+        `Delete “${connection.name}”? This also revokes every room share for this connection.`,
+      )
+    ) {
+      return;
+    }
+    setError('');
+    try {
+      await api(`/api/me/assistant-connections/${connection.id}`, { method: 'DELETE' });
+      await queryClient.invalidateQueries({ queryKey: ['me', 'assistant-connections'] });
+      toast('Assistant connection deleted', { tone: 'success' });
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Could not delete this connection.');
+    }
+  };
+
+  return (
+    <Section
+      title="AI provider connections"
+      description="Your API keys are encrypted on this server and never shown again after saving. Add a connection from the Assistant dock in any room."
+    >
+      {error && <Banner tone="danger" title={error} />}
+      {connections.isPending ? (
+        <Skeleton className="h-16 w-full" />
+      ) : connections.isError ? (
+        <Banner tone="danger" title="Could not load assistant connections" />
+      ) : connections.data.length === 0 ? (
+        <p className="text-sm text-fg-secondary">You have not saved an AI provider connection.</p>
+      ) : (
+        <ul className="space-y-2">
+          {connections.data.map((connection) => (
+            <li
+              key={connection.id}
+              className="flex items-center gap-3 rounded-md border border-separator bg-surface p-3"
+            >
+              <Bot size={16} className="shrink-0 text-accent-text" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-fg">{connection.name}</p>
+                <p className="truncate text-xs text-fg-secondary">
+                  {connection.provider} · {connection.model}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Delete ${connection.name}`}
+                onClick={() => {
+                  void remove(connection);
+                }}
+              >
+                <Trash2 size={14} /> Delete
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs leading-relaxed text-fg-secondary">
+        Deleting a connection immediately revokes all room access that used it. To change who can
+        use a connection without deleting it, open that room’s Assistant dock.
+      </p>
+    </Section>
+  );
+}
 
 function Section({
   title,
@@ -503,6 +578,7 @@ export default function Settings() {
               </>
             ),
           },
+          { value: 'assistant', label: 'AI connections', content: <AssistantConnectionsSection /> },
           {
             value: 'shortcuts',
             label: 'Shortcuts',

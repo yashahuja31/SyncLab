@@ -80,6 +80,12 @@ Reviewed on 2026-11-26 against the production build served by the Docker stack:
 
 Secrets come from the environment (`.env`, never committed; `.env.example` holds placeholders). The server validates its configuration at start-up and refuses weak or missing values. Clerk keys are optional.
 
+### Assistant provider keys
+
+BYOK provider keys are encrypted before they are inserted into PostgreSQL with AES-256-GCM and a random per-key IV. Set `AI_CREDENTIALS_KEY` to a separate base64 encoding of 32 random bytes; do not reuse `JWT_SECRET`. The key is optional until an account saves an assistant connection. The API never returns the plaintext key, and a key owner must explicitly grant room or selected-member access before another member can invoke it. Removing or demoting a room member does not reveal the key; selected-member grants are deleted when membership ends. Keep `AI_CREDENTIALS_KEY` backed up with the database: rotating or losing it without re-encrypting the stored values makes existing connections unusable.
+
+Assistant prompts can send project source text to the configured third-party provider. The panel discloses this, caps the included project context at 160 KB, and the server has no model-driven shell or file tools in this preview. Fix-mode output is a proposed replacement; a human must confirm before it is written to the shared Yjs document.
+
 ## Dependency and image scans
 
 Results from this repository are recorded below with the date they were produced. CI repeats both on every push.

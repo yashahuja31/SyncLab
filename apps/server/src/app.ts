@@ -29,6 +29,8 @@ import { SyncServer, type SyncStats } from './modules/sync/sync-server.js';
 import { ServerMetrics } from './lib/metrics.js';
 import { executionsRoutes } from './modules/executions/executions.routes.js';
 import { ExecutionsService } from './modules/executions/executions.service.js';
+import { assistantRoutes } from './modules/assistant/assistant.routes.js';
+import { AssistantService } from './modules/assistant/assistant.service.js';
 import { TicketStore } from './modules/sync/tickets.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
@@ -54,6 +56,7 @@ export type Services = {
   tickets: TicketStore;
   sync: SyncServer;
   executions: ExecutionsService;
+  assistant: AssistantService;
   clerk: ClerkAccounts | null;
 };
 
@@ -68,6 +71,7 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger, metrics: ServerMe
   const persistence = new YjsPersistence(deps.db, log);
   const clerk = deps.clerk ? new ClerkAccounts(deps.db, deps.clerk) : null;
   const rooms = new RoomsService(deps.db, deps.config, deps.bus);
+  const assistant = new AssistantService(deps.db, rooms, deps.config.aiCredentialsKey);
   const sync = new SyncServer({
     config: deps.config,
     db: deps.db,
@@ -101,6 +105,7 @@ function createServices(deps: AppDeps, log: FastifyBaseLogger, metrics: ServerMe
         },
       },
     }),
+    assistant,
     tokens,
     auth,
     users: new UsersService(deps.db, auth, deps.bus, clerk),
@@ -258,6 +263,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
           executions: services.executions,
           ratePerMin: config.limits.executeRatePerMin,
         });
+        await authed.register(assistantRoutes, { assistant: services.assistant });
       });
     },
     { prefix: '/api' },

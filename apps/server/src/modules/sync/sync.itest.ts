@@ -178,6 +178,92 @@ describe('document sync', () => {
     }
   });
 
+  it('rechecks a member role changed while the room is loading', async () => {
+    let releaseLoad!: () => void;
+    let signalLoad!: () => void;
+    const loading = new Promise<void>((resolve) => (releaseLoad = resolve));
+    const started = new Promise<void>((resolve) => (signalLoad = resolve));
+    const spy = vi.spyOn(YjsPersistence.prototype, 'load').mockImplementation(async function (
+      this: YjsPersistence,
+      roomId: string,
+    ) {
+      signalLoad();
+      await loading;
+      spy.mockRestore();
+      return this.load(roomId);
+    });
+    const raw = rawClient(port, 'ws', room.id, await issueTicket(ctx, editor, room.id));
+    try {
+      await raw.opened;
+      await started;
+      await setRole(editor, 'viewer');
+      releaseLoad();
+      await waitFor(
+        () => (ctx.services.sync.room(room.id)?.connectionsOf(editor.user.id).length ?? 0) === 1,
+        5000,
+        'revalidated sync connection',
+      );
+      raw.ws.send(updateMessage(insertUpdate('ROLE-CHANGED-DURING-LOAD')));
+      await waitFor(() => {
+        const conn = ctx.services.sync.room(room.id)?.connectionsOf(editor.user.id)[0];
+        return conn?.droppedWrites === 1;
+      });
+      expect(ctx.services.sync.room(room.id)?.doc.getText('monaco').toJSON()).not.toContain(
+        'ROLE-CHANGED-DURING-LOAD',
+      );
+    } finally {
+      releaseLoad();
+      spy.mockRestore();
+      raw.close();
+    }
+  });
+
+  it('bounds messages received while a room is loading', async () => {
+    let releaseLoad!: () => void;
+    let signalLoad!: () => void;
+    const loading = new Promise<void>((resolve) => (releaseLoad = resolve));
+    const started = new Promise<void>((resolve) => (signalLoad = resolve));
+    const spy = vi.spyOn(YjsPersistence.prototype, 'load').mockImplementation(async function (
+      this: YjsPersistence,
+      roomId: string,
+    ) {
+      signalLoad();
+      await loading;
+      spy.mockRestore();
+      return this.load(roomId);
+    });
+    const raw = rawClient(port, 'ws', room.id, await issueTicket(ctx, owner, room.id));
+    try {
+      await raw.opened;
+      await started;
+      for (let i = 0; i < 3; i++) raw.ws.send(new Uint8Array(3000));
+      expect((await raw.closed).code).toBe(WS_CLOSE.messageTooLarge);
+    } finally {
+      releaseLoad();
+      spy.mockRestore();
+      raw.close();
+    }
+  });
+
+  it('closes and releases a connection when loading its room fails', async () => {
+    const spy = vi
+      .spyOn(YjsPersistence.prototype, 'load')
+      .mockRejectedValue(new Error('database unavailable'));
+    try {
+      for (let i = 0; i < 5; i++) {
+        const raw = rawClient(port, 'ws', room.id, await issueTicket(ctx, editor, room.id));
+        await raw.opened;
+        expect((await raw.closed).code).toBe(1011);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+
+    const recovered = await client(editor);
+    expect(recovered.text()).toBe(STARTER_TEMPLATES.python);
+    recovered.destroy();
+  });
+
   it('gives a late joiner the full state, including the whiteboard', async () => {
     const a = await client(owner);
     a.doc.transact(() => {

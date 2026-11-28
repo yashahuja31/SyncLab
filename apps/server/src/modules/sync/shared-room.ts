@@ -21,6 +21,8 @@ export type SyncConnection = {
   userId: string;
   role: Role;
   identity: Identity;
+  /** Provisional connections stay silent until the server rechecks room membership. */
+  active: boolean;
   /** Awareness client ids announced over this connection, removed when it closes. */
   awarenessIds: Set<number>;
   /** Write messages dropped because the connection is read-only (exposed for tests and metrics). */
@@ -40,7 +42,7 @@ export type SharedRoomLogger = {
 };
 
 function send(conn: SyncConnection, message: Uint8Array): void {
-  if (conn.ws.readyState === conn.ws.OPEN) conn.ws.send(message);
+  if (conn.active && conn.ws.readyState === conn.ws.OPEN) conn.ws.send(message);
 }
 
 /**
@@ -78,8 +80,16 @@ export class SharedRoom {
     doc.transact(() => ensureProjectTree(doc), SERVER_ORIGIN);
   }
 
-  addConnection(conn: SyncConnection): void {
+  addConnection(conn: SyncConnection, deferInitialSync = false): void {
+    conn.active = !deferInitialSync;
     this.connections.add(conn);
+    if (!deferInitialSync) this.sendInitialState(conn);
+  }
+
+  /** Enable a provisional connection after the caller has revalidated its membership and role. */
+  sendInitialState(conn: SyncConnection): void {
+    if (!this.connections.has(conn)) return;
+    conn.active = true;
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, MESSAGE.sync);
     syncProtocol.writeSyncStep1(encoder, this.doc);

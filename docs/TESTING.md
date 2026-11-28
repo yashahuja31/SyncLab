@@ -20,6 +20,25 @@ The Playwright, Postman, benchmark and Lighthouse runs register their own tempor
 
 Sign-in and sign-up are limited to `AUTH_RATE_PER_MIN` (10) per IP, so the end-to-end suite signs each test user up once and keeps one browser context per user for the whole run; refresh tokens rotate, so two contexts sharing one cookie would look like a stolen token.
 
+## Running suites locally
+
+For unit and integration tests, use Node.js 24, install dependencies, and start the development database and Redis with the host-port override. The commands create `.env` only when it is missing; keep and review an existing file. In Windows PowerShell, use `if (-not (Test-Path .env)) { Copy-Item .env.example .env }` for the copy step.
+
+```sh
+npm ci
+[ -f .env ] || cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+npm test
+```
+
+The integration suite creates and migrates a separate `<database>_test` PostgreSQL database and uses Redis database 15. It does not use the seeded development database. To run browser, API, sandbox, or performance checks, see each suite's requirements above; Playwright, Postman, benchmark, and Lighthouse target the full Docker stack on port 8088 by default.
+
+When finished with the local test services, stop them while keeping their data volumes:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+```
+
 ## Latest results
 
 ### Suites (2026-11-26)

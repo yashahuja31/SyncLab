@@ -89,16 +89,23 @@ export class AuthService {
       );
     }
     if (!(await verifyPassword(user.passwordHash, input.password))) {
-      const failures = user.failedLogins + 1;
-      const lock = failures >= this.config.limits.loginMaxFailures;
-      await this.db.user.update({
-        where: { id: user.id },
-        data: lock
-          ? {
+      // Increment under the database row lock so simultaneous guesses cannot overwrite one
+      // another's failure count and bypass the account lockout threshold.
+      await this.db.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id: user.id },
+          data: { failedLogins: { increment: 1 } },
+          select: { failedLogins: true },
+        });
+        if (updated.failedLogins >= this.config.limits.loginMaxFailures) {
+          await tx.user.update({
+            where: { id: user.id },
+            data: {
               failedLogins: 0,
               lockedUntil: new Date(now.getTime() + this.config.limits.loginLockoutSec * 1000),
-            }
-          : { failedLogins: failures },
+            },
+          });
+        }
       });
       throw unauthorized(INVALID_CREDENTIALS, 'invalid_credentials');
     }

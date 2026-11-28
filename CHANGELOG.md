@@ -9,6 +9,16 @@ All notable changes to SyncLab. Versions follow [Semantic Versioning](https://se
 - New sections below the original content, which is unchanged: a language explorer with the real starter program of each of the ten languages and what it prints for a name you type; a tour of real screens (run history, viewers, members and roles, the command palette); a small sketchpad to try the whiteboard tools (nothing is saved or sent); the measured benchmark, read from `bench/results.json` at build time; common questions; and a closing call to action.
 - Calm motion: the hero text rises in on load, and sections rise into place as they scroll into view; code lines and answers fade in. Only opacity and transform are animated, and `prefers-reduced-motion` turns it off.
 
+### Documentation
+
+- Expanded the README with project details and separate Docker Compose and source-development setup instructions, including Windows PowerShell commands.
+- Added a documentation index and clarified local HTTP, public HTTPS, test prerequisites, and the historical status of the progress log.
+
+### Coding assistant preview
+
+- Added a right-side room assistant with Ask, Explain, Review, Fix and Suggest tests modes, and OpenAI, Anthropic and Gemini BYOK connections.
+- Provider keys are encrypted at rest and remain private unless their owner shares access with the room or selected members. Fix-mode file replacement requires confirmation.
+
 ## 1.0.0 (2026-11-26)
 
 The first release: a self-hosted, room-based workspace where a group edits a project in real time, sketches on a shared whiteboard, and runs the code in a sandbox, with everyone seeing the output.
@@ -37,11 +47,11 @@ The first release: a self-hosted, room-based workspace where a group edits a pro
 
 ### Operations and security
 
-- One `docker compose up --build` from a clean clone; HTTPS with automatic certificates through Caddy; migrations and demo data applied by a one-shot service.
+- One `docker compose up --build` from a clean clone; plain HTTP on localhost by default and optional HTTPS with automatic certificates through Caddy for public installs; migrations and demo data applied by a one-shot service.
 - Strict Content Security Policy, no third-party assets, and the Docker socket reached only through a restricted proxy.
 - Prometheus metrics for the API and the worker, structured JSON logs with request ids, graceful shutdown that lets running jobs finish.
 - Production builds ship no source maps, and the interactive API docs are off in production unless `API_DOCS=true`.
 
 ### Quality
 
-- 684 unit and integration tests, 31 real-container sandbox tests including hostile programs, a Postman collection covering every endpoint (111 assertions), and a Playwright suite of 19 tests (two people collaborating, accessibility with axe, visual snapshots). See `docs/TESTING.md` for the latest results, the WebSocket benchmark and Lighthouse scores.
+- Unit and integration coverage, real-container sandbox tests including hostile programs, a Postman collection, and Playwright scenarios for collaboration, accessibility with axe, and visual snapshots. Test counts and performance measurements change over time; see [docs/TESTING.md](docs/TESTING.md) for dated results and current suite totals.

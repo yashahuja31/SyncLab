@@ -24,6 +24,15 @@ const EnvSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  AI_CREDENTIALS_KEY: blankAsUndefined(
+    z
+      .string()
+      .refine(
+        (value) => Buffer.from(value, 'base64').byteLength === 32,
+        'AI_CREDENTIALS_KEY must be base64 for exactly 32 random bytes',
+      )
+      .optional(),
+  ),
   ACCESS_TOKEN_TTL_SEC: int(900),
   REFRESH_TOKEN_TTL_DAYS: int(14),
   WS_TICKET_TTL_SEC: int(30),
@@ -90,6 +99,7 @@ export type Config = {
   databaseUrl: string;
   redisUrl: string;
   jwtSecret: string;
+  aiCredentialsKey: string | undefined;
   accessTokenTtlSec: number;
   refreshTokenTtlDays: number;
   wsTicketTtlSec: number;
@@ -128,6 +138,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     redisUrl: e.REDIS_URL,
     jwtSecret: e.JWT_SECRET,
+    aiCredentialsKey: e.AI_CREDENTIALS_KEY,
     accessTokenTtlSec: e.ACCESS_TOKEN_TTL_SEC,
     refreshTokenTtlDays: e.REFRESH_TOKEN_TTL_DAYS,
     wsTicketTtlSec: e.WS_TICKET_TTL_SEC,

@@ -12,32 +12,39 @@ SyncLab has a REST API under `/api`, a Yjs sync WebSocket per room (`/ws/:roomId
 
 ## REST endpoints
 
-| Method and path                                 | Who                | What                                                                        |
-| ----------------------------------------------- | ------------------ | --------------------------------------------------------------------------- |
-| `POST /api/auth/register`                       | anyone             | Create an account and start a session                                       |
-| `POST /api/auth/login`                          | anyone             | Sign in with username or email and password                                 |
-| `POST /api/auth/refresh`                        | cookie + CSRF      | Rotate the refresh token and get a new access token                         |
-| `POST /api/auth/logout`                         | cookie             | Revoke the session family and clear the cookies                             |
-| `GET /api/me`, `PATCH /api/me`                  | signed in          | Read or update my profile (display name, avatar color)                      |
-| `DELETE /api/me`                                | signed in          | Delete my account; body `{ password?, ownedRooms: "transfer" or "delete" }` |
-| `POST /api/me/password`                         | signed in          | Change password; other sessions are signed out                              |
-| `GET /api/me/preferences`, `PATCH …`            | signed in          | Theme, accent and editor settings                                           |
-| `GET /api/rooms`, `POST /api/rooms`             | signed in          | My rooms; create a room `{ name, language }` with a starter project         |
-| `GET /api/rooms/:id`                            | member             | Room details (the invite code only for owners)                              |
-| `PATCH /api/rooms/:id`, `DELETE /api/rooms/:id` | owner              | Rename, delete                                                              |
-| `GET /api/invites/:code`                        | signed in          | Preview the room behind an invite code                                      |
-| `POST /api/rooms/:id/join`                      | signed in          | Join with `{ inviteCode }`                                                  |
-| `POST /api/rooms/:id/leave`                     | member             | Leave the room                                                              |
-| `GET /api/rooms/:id/members`                    | member             | Members and roles                                                           |
-| `PATCH /api/rooms/:id/members/:userId`          | owner              | Change a role (`editor` or `viewer`); live connections switch immediately   |
-| `DELETE /api/rooms/:id/members/:userId`         | owner              | Remove a member; their live connections close with 4403                     |
-| `POST /api/rooms/:id/invite/regenerate`         | owner              | New invite code; the old one stops working                                  |
-| `DELETE /api/rooms/:id/invite`                  | owner              | Turn invites off                                                            |
-| `POST /api/rooms/:id/ws-ticket`                 | member             | A single-use, 30-second ticket for the room's WebSockets                    |
-| `POST /api/rooms/:id/execute`                   | editor or owner    | Run code (below); 202 `{ jobId }`                                           |
-| `GET /api/rooms/:id/executions`                 | member             | Recent runs, newest first                                                   |
-| `GET /api/executions/:jobId`                    | member of its room | One run                                                                     |
-| `GET /health`, `GET /ready`                     | anyone             | Liveness; readiness (Postgres and Redis respond)                            |
+| Method and path                                                  | Who                      | What                                                                        |
+| ---------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------- |
+| `POST /api/auth/register`                                        | anyone                   | Create an account and start a session                                       |
+| `POST /api/auth/login`                                           | anyone                   | Sign in with username or email and password                                 |
+| `POST /api/auth/refresh`                                         | cookie + CSRF            | Rotate the refresh token and get a new access token                         |
+| `POST /api/auth/logout`                                          | cookie                   | Revoke the session family and clear the cookies                             |
+| `GET /api/me`, `PATCH /api/me`                                   | signed in                | Read or update my profile (display name, avatar color)                      |
+| `DELETE /api/me`                                                 | signed in                | Delete my account; body `{ password?, ownedRooms: "transfer" or "delete" }` |
+| `POST /api/me/password`                                          | signed in                | Change password; other sessions are signed out                              |
+| `GET /api/me/preferences`, `PATCH …`                             | signed in                | Theme, accent and editor settings                                           |
+| `POST /api/me/assistant-connections`                             | signed in                | Save a private encrypted provider API key and model connection              |
+| `DELETE /api/me/assistant-connections/:connectionId`             | connection owner         | Delete a connection and revoke its room grants                              |
+| `GET /api/rooms`, `POST /api/rooms`                              | signed in                | My rooms; create a room `{ name, language }` with a starter project         |
+| `GET /api/rooms/:id`                                             | member                   | Room details (the invite code only for owners)                              |
+| `PATCH /api/rooms/:id`, `DELETE /api/rooms/:id`                  | owner                    | Rename, delete                                                              |
+| `GET /api/invites/:code`                                         | signed in                | Preview the room behind an invite code                                      |
+| `POST /api/rooms/:id/join`                                       | signed in                | Join with `{ inviteCode }`                                                  |
+| `POST /api/rooms/:id/leave`                                      | member                   | Leave the room                                                              |
+| `GET /api/rooms/:id/members`                                     | member                   | Members and roles                                                           |
+| `PATCH /api/rooms/:id/members/:userId`                           | owner                    | Change a role (`editor` or `viewer`); live connections switch immediately   |
+| `DELETE /api/rooms/:id/members/:userId`                          | owner                    | Remove a member; their live connections close with 4403                     |
+| `POST /api/rooms/:id/invite/regenerate`                          | owner                    | New invite code; the old one stops working                                  |
+| `DELETE /api/rooms/:id/invite`                                   | owner                    | Turn invites off                                                            |
+| `GET /api/rooms/:id/assistant/connections`                       | member                   | List personal connections and connections shared with this member           |
+| `PUT /api/rooms/:id/assistant/connections/:connectionId/sharing` | connection owner in room | Set private, whole-room, or selected-member access                          |
+| `POST /api/rooms/:id/assistant/chat`                             | member with access       | Send a prompt and project context to the selected provider                  |
+
+Assistant keys are encrypted at rest with AES-256-GCM using `AI_CREDENTIALS_KEY`. The API never returns the key after creation. Sharing grants permission to invoke the owner's connection; it does not reveal the key. Chat requests send up to 160 KB of project text to OpenAI, Anthropic, or Google Gemini, depending on the selected connection. Responses are suggestions only; the assistant does not execute commands. The Fix mode may return a full-file code block which the browser can apply after a confirmation step.
+| `POST /api/rooms/:id/ws-ticket` | member | A single-use, 30-second ticket for the room's WebSockets |
+| `POST /api/rooms/:id/execute` | editor or owner | Run code (below); 202 `{ jobId }` |
+| `GET /api/rooms/:id/executions` | member | Recent runs, newest first |
+| `GET /api/executions/:jobId` | member of its room | One run |
+| `GET /health`, `GET /ready` | anyone | Liveness; readiness (Postgres and Redis respond) |
 
 Rooms answer 404 when they do not exist and 403 when the caller is not a member; a run in a room the caller cannot see answers 404.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-SyncLab is a self-hosted, room-based workspace: a shared code editor (Monaco bound to a Yjs CRDT), a shared vector whiteboard, and a sandboxed runner for ten languages (Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust and PHP). Everything runs from one `docker compose up` with no runtime dependency on external networks.
+SyncLab is a self-hosted, room-based workspace: a shared code editor (Monaco bound to a Yjs CRDT), a shared vector whiteboard, and a sandboxed runner for ten languages (Python, JavaScript, TypeScript, Java, C++, C, C#, Go, Rust and PHP). The core app can run locally without third-party services. The first Docker build needs access to the image registries; optional Clerk sign-in and public HTTPS certificates also use external services.
 
 ## System overview
 
@@ -56,10 +56,13 @@ apps/
   web/       React SPA
 packages/
   shared/    Types, zod schemas, constants and the whiteboard shape schema used by all three apps
-infra/       Caddyfile, sandbox runtime images
+infra/       Caddy configurations for local HTTP and public HTTPS
+runtimes/    Eight sandbox images used by the ten supported languages
 scripts/     Cross-platform Node/TypeScript scripts (screenshots, benchmark, image builds)
 docs/        This documentation
 ```
+
+For prerequisites and copy-paste local setup commands, see the [README](../README.md#run-locally-from-source). For the full Compose install, see [Deployment](DEPLOYMENT.md).
 
 `@synclab/shared` exposes a `development` export condition that points at its TypeScript source. The dev servers (`tsx --conditions=development`, Vite), Vitest and `tsc` use it, so no build step is needed during development. Production images build `shared` to `dist` first.
 
@@ -223,3 +226,9 @@ flowchart LR
   - API: `GET /metrics` on the server port. Caddy does not route it, so only the internal network can scrape it. Requests and latency by method and route pattern, WebSocket connections by channel, room documents in memory, queued and refused runs, finished runs seen by the instance, and the Node process metrics (`synclab_server_*`).
   - Worker: `GET /metrics` on `METRICS_PORT` (9465, `0` disables it), inside the backend network. Runs by language and outcome, program run time, infrastructure failures, active jobs, reaped containers, and the process metrics (`synclab_worker_*`).
 - Worker shutdown: on SIGTERM the worker stops taking jobs and waits for running ones to finish (up to the longest possible job), then exits. A job cut short by a hard kill is failed as stalled (D35), and its container is removed by the reaper on the next start.
+
+## Coding assistant preview
+
+The room assistant is a stateless REST integration in the server. The browser sends the active path, up to 160 KB of project file text, a prompt, an agent mode, and a connection id. The server checks room membership and connection grants, decrypts the provider key in memory, calls the fixed OpenAI, Anthropic or Gemini endpoint, and returns text. It does not expose provider keys to the browser, persist chat history, execute model tools, or let the model directly edit Yjs documents. A user may explicitly apply a Fix-mode code block to the exact file path used for that answer; the browser confirms replacement and checks whether the file has changed since generation.
+
+`assistant_connections` stores a user's provider, model, label and AES-256-GCM ciphertext. `AI_CREDENTIALS_KEY` supplies the separate 32-byte encryption key and must be backed up with the database. `assistant_connection_grants` scopes use to one room, either all current/future members or selected member ids. Membership is checked again for every list, share and chat request; selected grants are removed when a user leaves or is removed, and that user's owned room shares are revoked as well. The share owner remains responsible for provider usage and billing.

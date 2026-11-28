@@ -37,6 +37,10 @@ function toUint8(data: RawData): Uint8Array {
   return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
 }
 
+function socketIsOpen(ws: WebSocket): boolean {
+  return ws.readyState === ws.OPEN;
+}
+
 /** Token bucket allowing `ratePerSec` messages per second with a burst of twice that. */
 class RateLimiter {
   private tokens: number;
@@ -164,8 +168,26 @@ export class SyncServer {
     ticket: string,
   ): Promise<void> {
     const buffered: Uint8Array[] = [];
-    const bufferMessage = (data: RawData) => buffered.push(toUint8(data));
-    ws.on('message', bufferMessage);
+    let bufferedBytes = 0;
+    const bufferMessage = (data: RawData) => {
+      const message = toUint8(data);
+      const maxMessageBytes = this.deps.config.limits.maxYjsUpdateBytes;
+      // Authorization and room loading are asynchronous. Cap messages received during both so a
+      // client cannot grow memory without limit before the normal per-connection rate limiter.
+      if (
+        message.byteLength > maxMessageBytes ||
+        bufferedBytes + message.byteLength > maxMessageBytes * 2
+      ) {
+        ws.close(WS_CLOSE.messageTooLarge, 'Too much data while connecting');
+        return;
+      }
+      buffered.push(message);
+      bufferedBytes += message.byteLength;
+    };
+    if (channel === 'ws') {
+      ws.on('message', bufferMessage);
+      ws.once('close', () => ws.off('message', bufferMessage));
+    }
     const authTimer = setTimeout(() => {
       ws.close(WS_CLOSE.unauthenticated, 'Authentication timed out');
     }, AUTH_TIMEOUT_MS);
@@ -196,11 +218,13 @@ export class SyncServer {
       return;
     }
     this.userConnections.set(auth.userId, count + 1);
+    ws.once('close', () => {
+      this.releaseUser(auth.userId);
+    });
     this.alive.add(ws);
     ws.on('pong', () => this.alive.add(ws));
 
     if (channel === 'events') {
-      ws.off('message', bufferMessage);
       this.acceptEvents(ws, auth);
     } else {
       // Keep buffering while the room loads: clients send sync step 1 as soon as the socket opens,
@@ -252,7 +276,6 @@ export class SyncServer {
     // Clients never need to send on this channel; anything received is ignored.
     ws.on('close', () => {
       this.events.remove(conn);
-      this.releaseUser(auth.userId);
     });
   }
 
@@ -262,15 +285,21 @@ export class SyncServer {
     buffered: Uint8Array[],
     stopBuffering: () => void,
   ): Promise<void> {
-    const room = await this.getRoom(auth.roomId);
-    stopBuffering();
+    let room: SharedRoom | null;
+    try {
+      room = await this.getRoom(auth.roomId);
+    } catch (err) {
+      stopBuffering();
+      this.deps.log.error({ err, roomId: auth.roomId }, 'could not load room for websocket');
+      if (ws.readyState === ws.OPEN) ws.close(1011, 'Could not load room');
+      return;
+    }
     if (!room) {
+      stopBuffering();
       ws.close(WS_CLOSE.roomDeleted, 'Room deleted');
-      this.releaseUser(auth.userId);
       return;
     }
     if (ws.readyState !== ws.OPEN) {
-      this.releaseUser(auth.userId);
       this.scheduleEvictionIfIdle(room);
       return;
     }
@@ -279,6 +308,7 @@ export class SyncServer {
       userId: auth.userId,
       role: auth.role,
       identity: auth.identity,
+      active: false,
       awarenessIds: new Set(),
       droppedWrites: 0,
     };
@@ -299,15 +329,56 @@ export class SyncServer {
         ws.close(1003, 'Malformed message');
       }
     };
-    room.addConnection(conn);
+    room.addConnection(conn, true);
+    ws.once('close', () => {
+      room.removeConnection(conn);
+      this.scheduleEvictionIfIdle(room);
+    });
+
+    // A member can be demoted, removed, or have the room deleted while the document is loading.
+    // Attach a silent provisional connection first so control events cannot be missed, then
+    // recheck the committed membership before sending any document state to the client.
+    let member: {
+      role: SyncConnection['role'];
+      user: { displayName: string; avatarColor: number };
+    } | null;
+    let roomExists: boolean;
+    try {
+      member = await this.deps.db.roomMember.findUnique({
+        where: { roomId_userId: { roomId: auth.roomId, userId: auth.userId } },
+        select: { role: true, user: { select: { displayName: true, avatarColor: true } } },
+      });
+      roomExists =
+        member !== null || (await this.deps.db.room.count({ where: { id: auth.roomId } })) > 0;
+    } catch (err) {
+      stopBuffering();
+      this.deps.log.error({ err, roomId: auth.roomId }, 'could not recheck websocket membership');
+      if (socketIsOpen(ws)) ws.close(1011, 'Could not verify room membership');
+      return;
+    }
+    if (!socketIsOpen(ws)) {
+      stopBuffering();
+      return;
+    }
+    if (!member) {
+      stopBuffering();
+      ws.close(
+        roomExists ? WS_CLOSE.forbidden : WS_CLOSE.roomDeleted,
+        roomExists ? 'Not a member of this room' : 'Room deleted',
+      );
+      return;
+    }
+    conn.role = member.role;
+    conn.identity = {
+      id: auth.userId,
+      name: member.user.displayName,
+      color: member.user.avatarColor,
+    };
+    stopBuffering();
+    room.sendInitialState(conn);
     for (const data of buffered) onMessage(data);
     ws.on('message', (data) => {
       onMessage(toUint8(data));
-    });
-    ws.on('close', () => {
-      room.removeConnection(conn);
-      this.releaseUser(auth.userId);
-      this.scheduleEvictionIfIdle(room);
     });
   }
 

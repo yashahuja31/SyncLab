@@ -32,10 +32,12 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  preferences   UserPreferences?
-  ownedRooms    Room[]
-  memberships   RoomMember[]
-  refreshTokens RefreshToken[]
+  preferences          UserPreferences?
+  ownedRooms           Room[]
+  memberships          RoomMember[]
+  refreshTokens        RefreshToken[]
+  assistantConnections AssistantConnection[]      @relation("AssistantConnectionOwner")
+  assistantGrants      AssistantConnectionGrant[] @relation("AssistantGrantMember")
 
   @@map("users")
 }
@@ -65,10 +67,11 @@ model Room {
   updatedAt      DateTime @updatedAt @map("updated_at")
   lastActivityAt DateTime @default(now()) @map("last_activity_at")
 
-  owner    User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  members  RoomMember[]
-  updates  YjsUpdate[]
-  snapshot YjsSnapshot?
+  owner           User                       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members         RoomMember[]
+  updates         YjsUpdate[]
+  snapshot        YjsSnapshot?
+  assistantGrants AssistantConnectionGrant[]
 
   @@index([ownerId])
   @@map("rooms")
@@ -106,6 +109,42 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+/// API credentials are encrypted with an application key and are never returned by the API.
+model AssistantConnection {
+  id              String   @id @default(uuid()) @db.Uuid
+  ownerId         String   @map("owner_id") @db.Uuid
+  name            String   @db.VarChar(64)
+  provider        String   @db.VarChar(24)
+  model           String   @db.VarChar(128)
+  encryptedApiKey String   @map("encrypted_api_key") @db.Text
+  iv              String   @db.VarChar(32)
+  authTag         String   @map("auth_tag") @db.VarChar(32)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  owner  User                       @relation("AssistantConnectionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  grants AssistantConnectionGrant[]
+
+  @@index([ownerId])
+  @@map("assistant_connections")
+}
+
+/// A null memberUserId grants access to all members of that room; otherwise it is member-scoped.
+model AssistantConnectionGrant {
+  id           String   @id @default(uuid()) @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  roomId       String   @map("room_id") @db.Uuid
+  memberUserId String?  @map("member_user_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  connection AssistantConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  room       Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  member     User?               @relation("AssistantGrantMember", fields: [memberUserId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, roomId, memberUserId])
+  @@index([roomId, memberUserId])
+  @@map("assistant_connection_grants")
 }
 
 /// Incremental Yjs updates appended since the last snapshot.

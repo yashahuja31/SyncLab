@@ -4,21 +4,26 @@ SyncLab runs as one Docker Compose project. This guide covers a local or LAN ins
 
 ## Requirements
 
-- Docker Engine 24+ with Compose v2 (Docker Desktop on Windows and macOS works for development).
+- Docker Engine 24+ with Compose v2. Docker Desktop on Windows and macOS works for local development and testing.
 - About 4 GB of RAM for the stack and a few runs at a time, and about 6 GB of disk for the images (the ten language runtimes are most of it).
 - A Linux host for a public install. Runs share the host kernel; keep it patched, and consider gVisor (below).
 
-## Local or LAN
+To run the web app, API, and worker from source instead of in containers, use Node.js 24 and npm. The [README](../README.md#run-locally-from-source) has the step-by-step local development setup.
+
+## Local Docker Compose install
 
 ```sh
-cp .env.example .env
+# macOS / Linux: create .env only if it is missing
+[ -f .env ] || cp .env.example .env
 # edit .env: set POSTGRES_PASSWORD and JWT_SECRET (32+ random characters)
 docker compose up --build
 ```
 
-Open http://localhost:8088 (or `http://<host>:8088` on the LAN). The first start builds the server, worker and web images and the eight sandbox runtime images, runs the database migrations, and seeds three demo accounts (`ada`, `grace`, `alan`, password `synclab-demo-2026`) with sample rooms. Change or remove them before anyone else can reach the site (see "Demo accounts").
+In Windows PowerShell, create the file with `if (-not (Test-Path .env)) { Copy-Item .env.example .env }`. If `.env` already exists, keep it and review its settings instead of replacing it.
 
-Over plain HTTP, browsers accept the `Secure` session cookie only on `localhost`. For any other host name, use HTTPS.
+Open http://localhost:8088. The first start builds the server, worker, web, and eight sandbox runtime images, applies database migrations, and seeds three demo accounts (`ada`, `grace`, and `alan`; default password `synclab-demo-2026`) with sample rooms. Disable the demo seed and remove the demo accounts before other people can reach the site (see [Demo accounts](#demo-accounts)).
+
+The default Caddy configuration serves plain HTTP and is intended for local access at `localhost`. Browsers accept the `Secure` session cookie on `http://localhost`, but not on a LAN IP or other host name. Use HTTPS for LAN access from another device and for every public deployment.
 
 ## Public, with HTTPS
 
@@ -42,14 +47,16 @@ Only Caddy publishes ports. Postgres, Redis, the Docker socket proxy and the wor
 
 ## Settings
 
-Every variable is validated when the server and worker start; an invalid value stops them with a message naming it. `.env.example` lists them all with defaults. The ones to decide on:
+The server and worker validate their configuration at startup and report invalid values. `.env.example` documents the environment variables intended for normal installation and their sample values; additional optional tuning settings and their defaults are defined in `apps/server/src/config.ts` and `apps/worker/src/config.ts`. The settings most deployments should review are:
 
 | Variable                                                            | Default               | Notes                                                                                                     |
 | ------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`                                                 | (required)            | Used by Postgres and in the server's `DATABASE_URL`                                                       |
 | `JWT_SECRET`                                                        | (required)            | At least 32 characters; changing it signs everyone out                                                    |
+| `AI_CREDENTIALS_KEY`                                                | empty                 | Optional base64-encoded 32-byte key; required to save BYOK assistant credentials                          |
 | `COOKIE_SECURE`                                                     | `true` in the example | Must be `true` in production (the server refuses to start otherwise)                                      |
 | `CORS_ORIGINS`                                                      | localhost             | The public origin(s), comma separated                                                                     |
+| `REST_RATE_PER_MIN`                                                 | `300`                 | Global per-IP REST request limit; the auth and run endpoints have additional limits                       |
 | `API_DOCS`                                                          | off in production     | `true` serves Swagger UI at `/docs`                                                                       |
 | `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_CSP_HOSTS` | empty                 | Optional Clerk sign-in (D25); built-in accounts work without it                                           |
 | `MAX_*`, `*_RATE_PER_MIN`                                           | see `.env.example`    | Room, document, connection and request limits                                                             |

@@ -1,6 +1,6 @@
 # Progress
 
-SyncLab 1.0.0 is released (all phases done). Read this first when resuming work. Each phase ends with typecheck, lint and tests green, an update here, and one conventional commit.
+SyncLab 1.0.0 is released and all planned phases are complete. This file is the historical phase log. For current setup instructions, start with the [README](../README.md); for dated verification results, see [Testing](TESTING.md). Each phase records the checks and implementation status at that point in time.
 
 ## Status
 
@@ -108,7 +108,7 @@ Last verified (review on 2026-11-24): typecheck, lint and format clean; `npm tes
 - Optional Clerk sign-in, enabled by its keys (D25), with 10 integration tests using a fake Clerk gateway.
 - A session refresh that fails offline or on 429/5xx no longer signs the user out.
 
-## Phase 5: Editor workspace (done; visual review pending)
+## Phase 5: Editor workspace (done; visual review completed in Phase 9)
 
 - `RoomConnection`: owns the Y.Doc, the y-websocket provider (its built-in reconnect is disabled) and the events socket. Every (re)connect fetches a fresh single-use ticket. Exponential backoff runs 0.5 s → 15 s. Close codes: 4403 means removed, 4404 means room deleted, a ticket 403 or 404 maps to removed, forbidden or deleted. Online and offline events are followed, and "Retry now" skips the backoff. Live role changes and removal for the current user arrive from room events. Edits made while disconnected stay in the doc and sync on reconnect.
 - Monaco (lazy chunk; workers bundled by Vite, no CDN) bound to `Y.Text` with y-monaco:
@@ -127,9 +127,9 @@ Last verified (review on 2026-11-24): typecheck, lint and format clean; `npm tes
 - Vite alias for monaco-editor 0.57 deep imports used by y-monaco. Clerk code is lazy-loaded, so builds without Clerk do not ship it (main chunk 224 → 200 kB gzipped).
 - Tests: 14 new (room connection lifecycle with fake sockets, cursor CSS, shared language).
 
-Not yet done for Phase 5: the screenshot design review. The API dev server was stopped by Claude Code for low system memory, and it is not restarted without the user's go-ahead. The review runs together with Phase 6.
+The visual review was completed together with Phase 6 and the final capture was reviewed in Phase 9; see [the screenshot review log](screenshots/REVIEW.md).
 
-## Phase 6: Whiteboard (done; visual review pending)
+## Phase 6: Whiteboard (done; visual review completed in Phase 9)
 
 - Shared shape schema (`packages/shared/src/shapes.ts`): rect, ellipse, line/arrow, text and path; palette colors; validated on read; unknown types ignored (D27, D28).
 - Canvas whiteboard:
@@ -226,9 +226,4 @@ Verified: typecheck, lint and format clean; 684/684 tests in 66 files, coverage 
 
 ## Resuming
 
-1. `npm install`
-2. `cp .env.example .env`
-3. `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis`
-4. `npm run db:migrate -w @synclab/server` (from Phase 1)
-5. `npm run db:seed -w @synclab/server` (demo users ada, grace, alan; password `synclab-demo-2026`)
-6. `npm run dev`, then open http://localhost:3000
+For source development, follow the complete [local setup in the README](../README.md#run-locally-from-source). In short: use Node.js 24, run `npm ci`, create `.env` from `.env.example` only if it is missing, start Postgres and Redis with both Compose files, then migrate and seed the database before `npm run dev`. Build the runtime images with `npm run runtimes:build` if you want to execute code with the local worker. Windows PowerShell can create a missing file with `if (-not (Test-Path .env)) { Copy-Item .env.example .env }`.

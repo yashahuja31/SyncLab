@@ -201,7 +201,15 @@ export class RoomsService {
         'owner_cannot_leave',
       );
     }
-    await this.db.roomMember.delete({ where: { roomId_userId: { roomId, userId } } });
+    await this.db.$transaction([
+      this.db.assistantConnectionGrant.deleteMany({
+        where: {
+          roomId,
+          OR: [{ memberUserId: userId }, { connection: { is: { ownerId: userId } } }],
+        },
+      }),
+      this.db.roomMember.delete({ where: { roomId_userId: { roomId, userId } } }),
+    ]);
     await this.bus.publish({ type: 'member-removed', roomId, userId });
   }
 
@@ -248,7 +256,15 @@ export class RoomsService {
         'You cannot remove yourself. Delete the room instead.',
         'cannot_remove_self',
       );
-    const removed = await this.db.roomMember.deleteMany({ where: { roomId, userId: targetId } });
+    const removed = await this.db.$transaction(async (tx) => {
+      await tx.assistantConnectionGrant.deleteMany({
+        where: {
+          roomId,
+          OR: [{ memberUserId: targetId }, { connection: { is: { ownerId: targetId } } }],
+        },
+      });
+      return tx.roomMember.deleteMany({ where: { roomId, userId: targetId } });
+    });
     if (removed.count === 0)
       throw notFound('That person is not a member of this room.', 'member_not_found');
     await this.bus.publish({ type: 'member-removed', roomId, userId: targetId });
