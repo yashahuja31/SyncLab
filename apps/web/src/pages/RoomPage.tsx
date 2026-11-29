@@ -13,7 +13,9 @@ import {
   ArrowLeft,
   Bot,
   Download,
-  ExternalLink,
+  Globe,
+  RefreshCw,
+  X,
   FolderDown,
   PanelLeft,
   Play,
@@ -195,6 +197,17 @@ function writeStored(key: string, value: string): void {
   }
 }
 const openFileKey = (roomId: string) => `synclab:open-file:${roomId}`;
+const openTabsKey = (roomId: string) => `synclab:open-tabs:${roomId}`;
+function readOpenTabs(roomId: string): string[] | null {
+  try {
+    const saved: unknown = JSON.parse(readStored(openTabsKey(roomId)) ?? 'null');
+    return Array.isArray(saved) && saved.every((id: unknown) => typeof id === 'string')
+      ? [...new Set<string>(saved)]
+      : null;
+  } catch {
+    return null;
+  }
+}
 const assistantPanelKey = (roomId: string) => `synclab:assistant-panel:${roomId}`;
 const FILES_PANEL_KEY = 'synclab:files-panel';
 
@@ -238,17 +251,29 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const [filesPanel, setFilesPanel] = useState(() => readStored(FILES_PANEL_KEY) !== 'closed');
   const [mobileFiles, setMobileFiles] = useState(false);
   const showFiles = desktop ? filesPanel : mobileFiles;
-  const active = useMemo((): FileEntry | null => {
-    const chosen = openId === null ? undefined : project.byId.get(openId);
-    if (chosen?.kind === 'file') return chosen;
-    const main = project.byId.get(MAIN_FILE_ID);
-    return main?.kind === 'file' ? main : (project.files[0] ?? null);
-  }, [openId, project]);
+  const [openIds, setOpenIds] = useState(() => readOpenTabs(room.id));
+  const [previewTab, setPreviewTab] = useState<string | null>(null);
+  const [previewSelected, setPreviewSelected] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const hasPreview = !!siteUrl && previewTab === siteUrl && !readOnly;
+  const showingPreview = hasPreview && previewSelected;
+  const tabs = useMemo(() => {
+    const legacyFile = project.byId.get(openId ?? MAIN_FILE_ID);
+    const initialFile = legacyFile?.kind === 'file' ? legacyFile : project.files[0];
+    return (openIds ?? (initialFile ? [initialFile.id] : []))
+      .map((id) => project.byId.get(id))
+      .filter((file): file is FileEntry => file?.kind === 'file');
+  }, [openIds, openId, project]);
+  const selectedFile = tabs.find((file) => file.id === openId) ?? tabs.at(-1);
+  const active = showingPreview ? null : selectedFile;
   const activeId = active?.id ?? null;
-  const text = useMemo(
-    () => (activeId === null ? null : fileText(conn.doc, activeId)),
-    [conn, activeId],
-  );
+  function saveTabs(ids: string[], selected: string | null) {
+    setOpenIds(ids);
+    setOpenId(selected);
+    writeStored(openTabsKey(room.id), JSON.stringify(ids));
+    writeStored(openFileKey(room.id), selected ?? '');
+  }
+  const text = activeId === null ? null : fileText(conn.doc, activeId);
   const activeLanguage = active ? languageForPath(active.name) : null;
   // Run uses the open file when it is a program, otherwise the last program that was open.
   const runTarget = useMemo(
@@ -260,15 +285,32 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
       null,
     [active, lastRunnableId, project],
   );
-  const openFile = useCallback(
-    (id: string) => {
-      setOpenId(id);
-      writeStored(openFileKey(room.id), id);
-      if (runnable(project.byId.get(id))) setLastRunnableId(id);
-      setMobileFiles(false);
-    },
-    [project, room.id],
-  );
+  function openFile(id: string) {
+    const ids = tabs.map((file) => file.id);
+    saveTabs(ids.includes(id) ? ids : [...ids, id], id);
+    setPreviewSelected(false);
+    if (runnable(project.byId.get(id))) setLastRunnableId(id);
+    setMobileFiles(false);
+  }
+  function closeFile(id: string) {
+    const index = tabs.findIndex((file) => file.id === id);
+    const remaining = tabs.filter((file) => file.id !== id);
+    const next = remaining[Math.min(index, remaining.length - 1)];
+    saveTabs(
+      remaining.map((file) => file.id),
+      selectedFile?.id === id ? (next?.id ?? null) : (selectedFile?.id ?? null),
+    );
+    if (!remaining.length && hasPreview) setPreviewSelected(true);
+  }
+  function openPreview() {
+    if (!siteUrl) return;
+    setPreviewTab(siteUrl);
+    setPreviewSelected(true);
+    setMobileTab('editor');
+    setMobileFiles(false);
+    if (desktop && view === 'board') applyView('split');
+    if (desktop) editorPanel.current?.expand();
+  }
   const toggleFiles = () => {
     if (desktop) {
       writeStored(FILES_PANEL_KEY, filesPanel ? 'closed' : 'open');
@@ -330,7 +372,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const runs = useMemo(() => executions.data ?? [], [executions.data]);
   const myRunActive = runs.some((r) => r.ranBy.id === me.id && !isFinal(r));
   const { mutate: startRun, isPending: runPending } = runCode;
-  const run = useCallback(() => {
+  function run() {
     if (readOnly || runPending) return;
     const language = runTarget ? languageForPath(runTarget.name) : null;
     if (!runTarget || !language) {
@@ -366,7 +408,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         },
       },
     );
-  }, [readOnly, runPending, runTarget, conn, project, startRun, stdin]);
+  }
   useHotkeys([{ key: 'enter', mod: true, whileTyping: true, handler: run }]);
 
   // Announce ourselves; the server replaces this with the verified identity.
@@ -502,12 +544,76 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         >
           <PanelLeft size={16} strokeWidth={1.5} />
         </IconButton>
-        <span
-          className="min-w-0 truncate font-mono text-xs text-fg-secondary"
-          title={active?.path}
-          data-testid="open-file-path"
+        <div
+          aria-label="Open editor tabs"
+          className="flex h-full min-w-0 items-stretch overflow-x-auto"
         >
-          {active ? active.path.split('/').join(' / ') : 'No file open'}
+          {tabs.map((file) => (
+            <div
+              key={file.id}
+              className={`flex shrink-0 items-center border-r border-separator px-1 ${activeId === file.id ? 'border-b-2 border-b-accent-text bg-surface' : 'bg-canvas text-fg-secondary'}`}
+            >
+              <button
+                type="button"
+                aria-pressed={activeId === file.id}
+                title={file.path}
+                onClick={() => {
+                  openFile(file.id);
+                }}
+                className="px-2 font-mono text-xs"
+              >
+                {file.name}
+              </button>
+              <IconButton
+                size="sm"
+                label={`Close ${file.path}`}
+                onClick={() => {
+                  closeFile(file.id);
+                }}
+              >
+                <X size={12} />
+              </IconButton>
+            </div>
+          ))}
+          {hasPreview && (
+            <div
+              className={`flex shrink-0 items-center border-r border-separator px-1 ${showingPreview ? 'border-b-2 border-b-accent-text' : 'bg-canvas text-fg-secondary'}`}
+            >
+              <button
+                type="button"
+                aria-pressed={showingPreview}
+                onClick={openPreview}
+                className="flex items-center gap-1 px-2 text-xs"
+              >
+                <Globe size={14} />
+                Preview
+              </button>
+              <IconButton
+                size="sm"
+                label="Close preview"
+                onClick={() => {
+                  setPreviewTab(null);
+                  setPreviewSelected(false);
+                }}
+              >
+                <X size={12} />
+              </IconButton>
+            </div>
+          )}
+        </div>
+        {showingPreview && (
+          <IconButton
+            size="sm"
+            label="Refresh preview"
+            onClick={() => {
+              setPreviewVersion((v) => v + 1);
+            }}
+          >
+            <RefreshCw size={14} />
+          </IconButton>
+        )}
+        <span className="sr-only" data-testid="open-file-path">
+          {active?.path ?? 'No file open'}
         </span>
         {runTarget && active && runTarget.id !== active.id && !readOnly && (
           <span className="ml-auto shrink-0 truncate text-2xs text-fg-secondary">
@@ -539,7 +645,18 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
           </div>
         )}
         <div className="min-w-0 flex-1">
-          {text && active ? (
+          {hasPreview && (
+            <iframe
+              key={previewVersion}
+              hidden={!showingPreview}
+              title="Project preview"
+              src={siteUrl}
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              referrerPolicy="no-referrer"
+              className="h-full w-full border-0"
+            />
+          )}
+          {showingPreview ? null : text && active ? (
             <Suspense fallback={<PaneSpinner label="Loading editor" />}>
               <CodeEditor
                 text={text}
@@ -581,6 +698,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
                   key={room.id}
                   roomId={room.id}
                   onPreviewUrlChange={setSiteUrl}
+                  onOpenPreview={openPreview}
                   files={() => snapshotFiles(conn.doc, project)}
                 />
               ),
@@ -638,17 +756,15 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           {synced && !readOnly && siteUrl && (
-            <a
-              href={siteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open project site in a new tab"
-              title="Open project site in a new tab"
+            <button
+              type="button"
+              onClick={openPreview}
+              aria-label="Open project preview"
               className={buttonClass('secondary', 'sm')}
             >
-              <ExternalLink size={15} aria-hidden="true" />
+              <Globe size={15} aria-hidden="true" />
               <span className="hidden sm:inline">Open site</span>
-            </a>
+            </button>
           )}
           {synced && !readOnly && (
             <IconButton
@@ -941,5 +1057,5 @@ export default function RoomPage() {
     return <RoomGone />;
   }
   if (room.isPending || !me || !conn) return <OpeningRoom name={room.data?.name} />;
-  return <Workspace room={room.data} me={me} conn={conn} />;
+  return <Workspace key={room.data.id} room={room.data} me={me} conn={conn} />;
 }

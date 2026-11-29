@@ -465,6 +465,35 @@ describe('RoomPage project files', () => {
     });
   });
 
+  it('keeps file and preview tabs open independently of the terminal session', async () => {
+    await openProject();
+    fireEvent.click(fileRow('tool.js'));
+    fireEvent.click(screen.getByRole('button', { name: 'Project terminal' }));
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        id: 'demo',
+        shellUrl: 'http://shell.localhost:9471/',
+        previewUrl: 'http://preview.localhost:9471/',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start terminal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open project preview' }));
+    const preview = screen.getByTitle('Project preview');
+    const shell = screen.getByTitle('Terminal shell');
+    expect(preview.closest('section')?.getAttribute('aria-label')).toBe('Code editor');
+    fireEvent.click(screen.getByRole('button', { name: 'main.py', pressed: false }));
+    expect(screen.getByTitle('Project preview')).toBe(preview);
+    expect(preview.hasAttribute('hidden')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close main.py' }));
+    expect(screen.getByTestId('open-file-path').textContent).toBe('tool.js');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview', pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByTitle('Project preview')).toBeNull();
+    expect(screen.getByTitle('Terminal shell')).toBe(shell);
+    fireEvent.click(screen.getByRole('button', { name: 'Close tool.js' }));
+    expect(screen.getByText('Open a file from the file panel.')).toBeTruthy();
+  });
+
   it('keeps running the last program while a non-program file is open', async () => {
     await openProject();
     fireEvent.click(fileRow('tool.js'));

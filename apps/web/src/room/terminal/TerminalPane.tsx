@@ -7,14 +7,12 @@ type Session = { id: string; shellUrl: string; previewUrl: string };
 type Props = {
   roomId: string;
   files: () => ProjectFile[];
+  onOpenPreview: () => void;
   onPreviewUrlChange: (url: string | null) => void;
 };
 
-export function TerminalPane({ roomId, files, onPreviewUrlChange }: Props) {
+export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview }: Props) {
   const [session, setSession] = useState<Session | null>(null);
-  const [view, setView] = useState<'terminal' | 'preview'>('terminal');
-  const [previewVersion, setPreviewVersion] = useState(0);
-  const [previewOpened, setPreviewOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const url = '/api/rooms/' + roomId + '/terminal';
@@ -66,8 +64,6 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange }: Props) {
       });
       if (name === 'open') {
         setSession(result);
-        setView('terminal');
-        setPreviewOpened(false);
       }
       if (name === 'sync') setMessage('Room files sent to the terminal.');
       if (name === 'close') {
@@ -85,25 +81,8 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange }: Props) {
     <section aria-label="Project terminal" className="flex h-full min-h-0 flex-col overflow-auto">
       {session && (
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-separator py-1">
-          {view === 'preview' && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setView('terminal');
-              }}
-            >
-              Back to shell
-            </Button>
-          )}
-          <Button
-            size="sm"
-            onClick={() => {
-              setPreviewOpened(true);
-              setView('preview');
-              setPreviewVersion((v) => v + 1);
-            }}
-          >
-            {view === 'preview' ? 'Refresh preview' : 'Preview'}
+          <Button size="sm" onClick={onOpenPreview}>
+            Preview
           </Button>
           <Button size="sm" disabled={busy} onClick={() => void action('sync')}>
             Sync room files
@@ -122,23 +101,11 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange }: Props) {
         <>
           <iframe
             title="Terminal shell"
-            hidden={view !== 'terminal'}
             src={session.shellUrl}
             referrerPolicy="no-referrer"
             sandbox="allow-scripts allow-same-origin"
             className="w-full min-h-0 flex-1 border-0"
           />
-          {previewOpened && (
-            <iframe
-              key={previewVersion}
-              title="Project preview"
-              hidden={view !== 'preview'}
-              src={session.previewUrl}
-              referrerPolicy="no-referrer"
-              sandbox="allow-scripts allow-same-origin allow-forms"
-              className="w-full min-h-0 flex-1 border-0"
-            />
-          )}
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-3 p-2">

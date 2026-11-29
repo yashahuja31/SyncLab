@@ -3,6 +3,7 @@ import { loadConfig } from '../config.js';
 import { createDb, type Db } from '../lib/db.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { newInviteCode } from '../modules/auth/tokens.js';
+import { reactEntry, reactFiles } from './react-demo.js';
 import { binarySearchSketch, createSeedDocState, DEMO_CODE } from './seed-doc.js';
 
 /** Demo accounts for evaluation. Their password is documented in README.md and docs/DEPLOYMENT.md. */
@@ -21,9 +22,21 @@ type DemoRoom = {
   code: string;
   language: Language;
   sketch?: boolean;
+  files?: Record<string, string>;
 };
 
 const DEMO_ROOMS: DemoRoom[] = [
+  {
+    name: 'React click counter',
+    owner: 'ada',
+    members: [
+      ['grace', 'editor'],
+      ['alan', 'editor'],
+    ],
+    code: reactEntry,
+    language: 'javascript',
+    files: reactFiles,
+  },
   {
     name: 'Demo: Binary search',
     owner: 'ada',
@@ -115,6 +128,7 @@ async function seed(db: Db, password: string): Promise<string> {
               r.code,
               r.language,
               r.sketch ? binarySearchSketch(ownerId) : [],
+              r.files,
             ),
           },
         },

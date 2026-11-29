@@ -194,6 +194,7 @@ export function createSeedDocState(
   code: string,
   language: Language,
   shapes: Shape[] = [],
+  files: Record<string, string> = {},
 ): Uint8Array<ArrayBuffer> {
   const doc = new Y.Doc();
   doc.transact(() => {
@@ -202,6 +203,11 @@ export function createSeedDocState(
     for (const s of shapes) doc.getMap(DOC_KEYS.shapes).set(s.id, s);
     doc.getArray<string>(DOC_KEYS.zorder).push(shapes.map((s) => s.id));
     ensureProjectTree(doc);
+    for (const [name, content] of Object.entries(files)) {
+      const id = 'f_' + String(doc.getMap(DOC_KEYS.files).size);
+      doc.getMap(DOC_KEYS.files).set(id, { kind: 'file', name, parentId: null });
+      doc.getMap(DOC_KEYS.contents).set(id, new Y.Text(content));
+    }
   });
   const state = new Uint8Array(Y.encodeStateAsUpdate(doc));
   doc.destroy();

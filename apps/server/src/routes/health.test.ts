@@ -1,9 +1,18 @@
 import { Redis } from 'ioredis';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type BuiltApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { MemoryControlBus } from '../lib/control-bus.js';
 import { createDb } from '../lib/db.js';
+
+// These route tests exercise the real app without starting a Redis-backed job queue.
+vi.mock('../modules/executions/executions.service.js', () => ({
+  ExecutionsService: class {
+    close() {
+      return Promise.resolve();
+    }
+  },
+}));
 
 const config = loadConfig({
   NODE_ENV: 'test',
@@ -18,7 +27,18 @@ function offlineDeps() {
   return {
     config,
     db: createDb(config.databaseUrl),
-    redis: new Redis(config.redisUrl, { lazyConnect: true }),
+    redis: Object.assign(new Redis(config.redisUrl, { lazyConnect: true }), {
+      rateLimit(
+        _key: string,
+        window: number,
+        _max: number,
+        _continueExceeding: boolean,
+        _backoff: boolean,
+        done: (error: null, result: [number, number]) => void,
+      ) {
+        done(null, [1, window]);
+      },
+    }),
     bus: new MemoryControlBus(),
   };
 }
