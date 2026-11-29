@@ -28,6 +28,7 @@ import { syncRoutes } from './modules/sync/sync.routes.js';
 import { SyncServer, type SyncStats } from './modules/sync/sync-server.js';
 import { ServerMetrics } from './lib/metrics.js';
 import { executionsRoutes } from './modules/executions/executions.routes.js';
+import { terminalRoutes } from './modules/terminal/terminal.routes.js';
 import { ExecutionsService } from './modules/executions/executions.service.js';
 import { assistantRoutes } from './modules/assistant/assistant.routes.js';
 import { AssistantService } from './modules/assistant/assistant.service.js';
@@ -264,6 +265,7 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
           ratePerMin: config.limits.executeRatePerMin,
         });
         await authed.register(assistantRoutes, { assistant: services.assistant });
+        await authed.register(terminalRoutes, { rooms: services.rooms, config });
       });
     },
     { prefix: '/api' },

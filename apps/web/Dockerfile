@@ -27,6 +27,7 @@ RUN apk upgrade --no-cache
 USER 101
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 ENV CLERK_CSP_HOSTS=
+ENV TERMINAL_FRAME_ORIGIN=http://*.localhost:9471
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \

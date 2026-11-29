@@ -39,6 +39,7 @@ services:
     restart: unless-stopped
     environment:
       CLERK_CSP_HOSTS: ${CLERK_CSP_HOSTS:-}
+      TERMINAL_FRAME_ORIGIN: ${TERMINAL_FRAME_ORIGIN:-http://*.localhost:9471}
     read_only: true
     tmpfs:
       - /tmp
@@ -57,6 +58,7 @@ services:
       <<: *app-env
       NODE_ENV: production
       TRUST_PROXY: 'true'
+      TERMINAL_BROKER_URL: http://terminal-broker:9470
     read_only: true
     tmpfs:
       - /tmp
@@ -86,6 +88,37 @@ services:
         condition: service_healthy
     restart: 'no'
     networks: [backend]
+
+  terminal-broker:
+    profiles: [terminal]
+    build: { context: infra/terminal, dockerfile: broker.Dockerfile }
+    restart: unless-stopped
+    read_only: true
+    environment:
+      TERMINAL_SECRET: ${TERMINAL_SECRET:-}
+      TERMINAL_PUBLIC_URL: ${TERMINAL_PUBLIC_URL:-http://localhost:9471}
+      BRIDGE_VOLUME: ${COMPOSE_PROJECT_NAME:-synclab}-terminal-bridges
+      TERMINAL_IMAGE: synclab-terminal:1
+      SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-runc}
+    volumes:
+      - terminal-bridges:/bridges
+    ports:
+      - '127.0.0.1:9470:9470'
+      - '127.0.0.1:9471:9471'
+    depends_on:
+      docker-proxy:
+        condition: service_started
+      runtime-terminal:
+        condition: service_completed_successfully
+    networks: [backend, docker]
+
+  runtime-terminal:
+    profiles: [terminal]
+    build: { context: infra/terminal, dockerfile: runtime.Dockerfile }
+    image: synclab-terminal:1
+    entrypoint: ['true']
+    network_mode: none
+    restart: 'no'
 
   worker:
     build:
@@ -243,6 +276,8 @@ networks:
     internal: true
 
 volumes:
+  terminal-bridges:
+    name: ${COMPOSE_PROJECT_NAME:-synclab}-terminal-bridges
   postgres-data: {}
   redis-data: {}
   caddy-data: {}

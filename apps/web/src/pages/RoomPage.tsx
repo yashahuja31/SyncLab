@@ -16,6 +16,7 @@ import {
   FolderDown,
   PanelLeft,
   Play,
+  Terminal,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ import { useDocumentTitle } from '../lib/title';
 import { toast } from '../lib/toast';
 import { createZip } from '../lib/zip';
 import { ConsolePane } from '../room/console/ConsolePane';
+import { TerminalPane } from '../room/terminal/TerminalPane';
 import { AssistantPane } from '../room/assistant/AssistantPane';
 import { isFinal, useExecutionEvents, useExecutions, useRunCode } from '../room/executions';
 import { FileExplorer } from '../room/files/FileExplorer';
@@ -210,6 +212,7 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
   const prefs = usePreferences(true).data ?? DEFAULT_PREFERENCES;
   const [membersOpen, setMembersOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const [view, setView] = useState<View>('split');
   const [mobileTab, setMobileTab] = useState<'editor' | 'board' | 'console' | 'assistant'>(
     'editor',
@@ -615,6 +618,17 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
           </StatusChip>
         )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {synced && !readOnly && (
+            <IconButton
+              label="Project terminal"
+              active={terminalOpen}
+              onClick={() => {
+                setTerminalOpen((open) => !open);
+              }}
+            >
+              <Terminal size={16} strokeWidth={1.5} />
+            </IconButton>
+          )}
           <IconButton
             label="Coding assistant"
             active={desktop ? assistantOpen : mobileTab === 'assistant'}
@@ -831,6 +845,17 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
         )}
       </main>
 
+      {synced && !readOnly && (
+        <TerminalPane
+          key={room.id}
+          roomId={room.id}
+          visible={terminalOpen}
+          files={() => snapshotFiles(conn.doc, project)}
+          hide={() => {
+            setTerminalOpen(false);
+          }}
+        />
+      )}
       <MembersDialog
         room={room}
         selfId={me.id}

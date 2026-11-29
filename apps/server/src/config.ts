@@ -24,6 +24,8 @@ const EnvSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  TERMINAL_SECRET: blankAsUndefined(z.string().min(32).optional()),
+  TERMINAL_BROKER_URL: z.url().default('http://127.0.0.1:9470'),
   AI_CREDENTIALS_KEY: blankAsUndefined(
     z
       .string()
@@ -99,6 +101,8 @@ export type Config = {
   databaseUrl: string;
   redisUrl: string;
   jwtSecret: string;
+  terminalSecret: string | undefined;
+  terminalBrokerUrl: string;
   aiCredentialsKey: string | undefined;
   accessTokenTtlSec: number;
   refreshTokenTtlDays: number;
@@ -138,6 +142,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     redisUrl: e.REDIS_URL,
     jwtSecret: e.JWT_SECRET,
+    terminalSecret: e.TERMINAL_SECRET,
+    terminalBrokerUrl: e.TERMINAL_BROKER_URL,
     aiCredentialsKey: e.AI_CREDENTIALS_KEY,
     accessTokenTtlSec: e.ACCESS_TOKEN_TTL_SEC,
     refreshTokenTtlDays: e.REFRESH_TOKEN_TTL_DAYS,

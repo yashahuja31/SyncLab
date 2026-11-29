@@ -213,6 +213,14 @@ Open [http://localhost:3000](http://localhost:3000). Vite serves the web app and
 docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 ```
 
+### React projects in the room terminal
+
+Set `TERMINAL_SECRET` in the root `.env` to a separate random secret of at least 32 characters. Start the optional service with `docker compose --profile terminal up -d --build terminal-broker`, then restart the API to load the secret. This works alongside the source development stack. For the full Compose app, run `docker compose --profile terminal up -d --build`.
+
+In a room, owners and editors can open **Project terminal → Start terminal**. The shell opens in the folder containing `package.json` when the project has one manifest. Run `npm install`, then your project's `npm run dev` or `npm start`. Select **Preview** to view the server on port 5173, 3000, 4173 or 8080. **Sync room files** copies editor changes into the running session. Terminal edits and installed packages live in the private session until it ends. Sessions expire after one hour, or about 90 seconds after the room stops renewing them.
+
+The terminal can download public npm packages. Each session uses a separate container with a read-only root, temporary project storage and loopback networking. A read-only registry proxy supplies packages. Shell and preview are served from separate random hostnames under `*.localhost:9471`. Treat those URLs as private while the session is open. For remote use, configure `TERMINAL_PUBLIC_URL` for a separate preview domain, set `TERMINAL_FRAME_ORIGIN` to its wildcard origin, and reverse proxy that wildcard over HTTPS to port 9471 with the original Host header and WebSocket upgrades. Port 9470 is for the API and stays private.
+
 ### Local URLs and ports
 
 | Service                   | Local address                           | Notes                                                                                 |
