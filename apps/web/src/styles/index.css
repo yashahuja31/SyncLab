@@ -72,6 +72,13 @@
 }
 
 @layer components {
+  /* Keep the same iframe connected as the workspace changes size or switches phone views. */
+  [data-panel][data-mobile-pane='hidden'] {
+    display: none !important;
+  }
+  [data-panel][data-mobile-pane='visible'] {
+    flex: 1 1 0 !important;
+  }
   /* Translucent chrome: toolbars, sidebar, floating whiteboard toolbar. */
   .glass {
     background: var(--surface);

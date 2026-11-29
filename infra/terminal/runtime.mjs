@@ -42,8 +42,14 @@ void watch();
 function pipe(a, b) {
   a.on('error', () => b.destroy());
   b.on('error', () => a.destroy());
-  a.on('close', () => b.destroy());
-  b.on('close', () => a.destroy());
+  // pipe() drains pending writes on normal EOF. Destroying the peer on a clean
+  // close can cut off the tail of a large JavaScript bundle.
+  a.on('close', () => {
+    if (!a.readableEnded) b.destroy();
+  });
+  b.on('close', () => {
+    if (!b.readableEnded) a.destroy();
+  });
   a.pipe(b).pipe(a);
 }
 net.createServer((peer) => pipe(peer, net.connect('/bridge/npm.sock'))).listen(4873, '127.0.0.1');
@@ -70,6 +76,57 @@ function connectLoopback(port, host) {
     });
   });
 }
+
+const defaultPorts = [5173, 3000, 4173, 8080];
+const internalPorts = new Set([4873, 7681]); // npm relay and interactive shell
+let detectedPort;
+let discovery;
+
+async function findProjectSite() {
+  const ports = new Set();
+  for (const table of ['/proc/net/tcp', '/proc/net/tcp6']) {
+    const rows = await readFile(table, 'utf8').catch(() => '');
+    for (const row of rows.trim().split('\n').slice(1)) {
+      const [, local, , state] = row.trim().split(/\s+/);
+      if (state !== '0A') continue; // LISTEN sockets in this terminal's network namespace
+      const port = parseInt(local.split(':')[1], 16);
+      if (!internalPorts.has(port) && !defaultPorts.includes(port)) ports.add(port);
+    }
+  }
+  for (const port of ports) {
+    for (const host of ['127.0.0.1', '[::1]']) {
+      try {
+        const response = await fetch('http://' + host + ':' + port + '/', {
+          method: 'HEAD',
+          headers: { accept: 'text/html', host: 'localhost' },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(1500),
+        });
+        if (response.ok && /^text\/html\b/i.test(response.headers.get('content-type') ?? ''))
+          return port;
+      } catch {
+        /* A listener may speak another protocol or have stopped. */
+      }
+    }
+  }
+}
+
+async function connectPort(port) {
+  return (await connectLoopback(port, '127.0.0.1')) ?? (await connectLoopback(port, '::1'));
+}
+
+async function connectSite() {
+  for (const port of detectedPort ? [detectedPort, ...defaultPorts] : defaultPorts) {
+    const socket = await connectPort(port);
+    if (socket) return socket;
+  }
+  discovery ??= findProjectSite().finally(() => {
+    discovery = undefined;
+  });
+  detectedPort = await discovery;
+  return detectedPort ? connectPort(detectedPort) : null;
+}
+
 function offer(channel) {
   const peer = net.connect('/bridge/' + channel + '.sock');
   let taken = false;
@@ -81,19 +138,15 @@ function offer(channel) {
     if (peer.readableEnded || peer.destroyed) return;
     taken = true;
     offer(channel);
-    const ports = channel === 'shell' ? [7681] : [5173, 3000, 4173, 8080];
-    for (const port of ports) {
-      const backend =
-        (await connectLoopback(port, '127.0.0.1')) ?? (await connectLoopback(port, '::1'));
-      if (backend) {
-        if (peer.destroyed) backend.destroy();
-        else pipe(peer, backend);
-        return;
-      }
+    const backend = channel === 'shell' ? await connectPort(7681) : await connectSite();
+    if (backend) {
+      if (peer.destroyed) backend.destroy();
+      else pipe(peer, backend);
+      return;
     }
     peer.resume();
     peer.end(
-      'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nStart the project in Terminal, then refresh Preview. Supported ports: 5173, 3000, 4173 and 8080.',
+      'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nStart your web server in the project terminal, wait for it to compile, then refresh this page.',
     );
   });
 }

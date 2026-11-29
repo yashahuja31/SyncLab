@@ -105,7 +105,6 @@ async function open(user, room, files) {
     await docker('/containers/create?name=' + session.name, 'POST', {
       Image: image,
       User: '65534:65534',
-      NetworkDisabled: true,
       Labels: { [label]: volume },
       Env: [
         'HOME=/tmp/home',
@@ -120,6 +119,7 @@ async function open(user, room, files) {
       ],
       HostConfig: {
         NetworkMode: 'none',
+        ExtraHosts: ['localhost:127.0.0.1'],
         ReadonlyRootfs: true,
         CapDrop: ['ALL'],
         Init: true,

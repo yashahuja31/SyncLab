@@ -1,4 +1,5 @@
 import type { Execution } from '@synclab/shared';
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '../../components/ui/Tooltip';
@@ -112,6 +113,39 @@ describe('ConsolePane', () => {
 });
 
 describe('ConsolePane tabs', () => {
+  it('keeps the same shell connected while switching between Terminal, Input and Output', () => {
+    function RoomConsole() {
+      const [open, setOpen] = useState(false);
+      return (
+        <ConsolePane
+          runs={[]}
+          selectedJobId={null}
+          onSelect={vi.fn()}
+          stdin=""
+          onStdinChange={vi.fn()}
+          readOnly={false}
+          selfId={SELF}
+          terminal={{ open, onOpenChange: setOpen, content: <iframe title="Live shell" /> }}
+        />
+      );
+    }
+    render(<RoomConsole />);
+    const select = (name: string) => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name }));
+    };
+    select('Terminal');
+    const panel = screen.getByRole('tabpanel', { name: 'Terminal' });
+    const shell = screen.getByTitle('Live shell');
+    for (const name of ['Input', 'Output']) {
+      select(name);
+      expect(panel.hidden).toBe(true);
+      expect(shell.isConnected).toBe(true);
+    }
+    select('Terminal');
+    expect(panel.hidden).toBe(false);
+    expect(screen.getByTitle('Live shell')).toBe(shell);
+  });
+
   it('switches back to the output when a new run arrives', () => {
     const props = {
       selectedJobId: null,

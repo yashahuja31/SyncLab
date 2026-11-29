@@ -4,7 +4,12 @@ import { useId, type ReactNode } from 'react';
 import { motion as tokens } from '../../design/tokens';
 import { cx } from '../../lib/cx';
 
-export type TabItem<T extends string> = { value: T; label: ReactNode; content: ReactNode };
+export type TabItem<T extends string> = {
+  value: T;
+  label: ReactNode;
+  content: ReactNode;
+  keepMounted?: true;
+};
 
 /** Underline tabs with a sliding indicator. */
 export function Tabs<T extends string>({
@@ -49,7 +54,13 @@ export function Tabs<T extends string>({
         ))}
       </T.List>
       {items.map((i) => (
-        <T.Content key={i.value} value={i.value} className="min-h-0 flex-1 outline-none">
+        <T.Content
+          key={i.value}
+          value={i.value}
+          forceMount={i.keepMounted}
+          hidden={i.value !== value}
+          className="min-h-0 flex-1 outline-none"
+        >
           {i.content}
         </T.Content>
       ))}

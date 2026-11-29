@@ -1,5 +1,5 @@
 import { EXECUTION_STATUS_LABELS, type Execution, type ExecutionStatus } from '@synclab/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Select } from '../../components/ui/Select';
 import { Spinner } from '../../components/ui/Spinner';
@@ -96,6 +96,7 @@ type Props = {
   onStdinChange: (value: string) => void;
   readOnly: boolean;
   selfId: string;
+  terminal?: { content: ReactNode; open: boolean; onOpenChange: (open: boolean) => void };
 };
 
 /** Output, input and history of runs in the room. Results arrive live for every member. */
@@ -107,6 +108,7 @@ export function ConsolePane({
   onStdinChange,
   readOnly,
   selfId,
+  terminal,
 }: Props) {
   const [tab, setTab] = useState<'output' | 'input'>('output');
   // A new run (yours or anyone's) brings the output into view, even if you were typing input.
@@ -140,10 +142,13 @@ export function ConsolePane({
           </div>
         )}
       </div>
-      <Tabs
+      <Tabs<'output' | 'input' | 'terminal'>
         label="Console"
-        value={tab}
-        onChange={setTab}
+        value={terminal?.open ? 'terminal' : tab}
+        onChange={(next) => {
+          terminal?.onOpenChange(next === 'terminal');
+          if (next !== 'terminal') setTab(next);
+        }}
         className="min-h-0 flex-1 px-2"
         items={[
           {
@@ -176,6 +181,16 @@ export function ConsolePane({
               />
             ),
           },
+          ...(terminal
+            ? [
+                {
+                  value: 'terminal' as const,
+                  label: 'Terminal',
+                  content: terminal.content,
+                  keepMounted: true as const,
+                },
+              ]
+            : []),
         ]}
       />
     </section>

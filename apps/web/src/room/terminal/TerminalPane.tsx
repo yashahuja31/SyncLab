@@ -4,9 +4,13 @@ import { api, ApiError } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 
 type Session = { id: string; shellUrl: string; previewUrl: string };
-type Props = { roomId: string; visible: boolean; files: () => ProjectFile[]; hide: () => void };
+type Props = {
+  roomId: string;
+  files: () => ProjectFile[];
+  onPreviewUrlChange: (url: string | null) => void;
+};
 
-export function TerminalPane({ roomId, visible, files, hide }: Props) {
+export function TerminalPane({ roomId, files, onPreviewUrlChange }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [view, setView] = useState<'terminal' | 'preview'>('terminal');
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -14,6 +18,13 @@ export function TerminalPane({ roomId, visible, files, hide }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const url = '/api/rooms/' + roomId + '/terminal';
+
+  useEffect(() => {
+    onPreviewUrlChange(session?.previewUrl ?? null);
+    return () => {
+      onPreviewUrlChange(null);
+    };
+  }, [onPreviewUrlChange, session?.previewUrl]);
 
   useEffect(() => {
     if (!session) return;
@@ -71,45 +82,37 @@ export function TerminalPane({ roomId, visible, files, hide }: Props) {
   }
 
   return (
-    <section
-      aria-label="Project terminal"
-      hidden={!visible}
-      className="absolute inset-x-2 top-14 bottom-2 z-30 flex flex-col gap-2 rounded-lg border border-separator bg-surface p-3 shadow-3 sm:inset-x-6"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">Project terminal</h2>
-        {session && (
-          <>
+    <section aria-label="Project terminal" className="flex h-full min-h-0 flex-col overflow-auto">
+      {session && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-separator py-1">
+          {view === 'preview' && (
             <Button
               size="sm"
               onClick={() => {
                 setView('terminal');
               }}
             >
-              Terminal
+              Back to shell
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setPreviewOpened(true);
-                setView('preview');
-                setPreviewVersion((v) => v + 1);
-              }}
-            >
-              {view === 'preview' ? 'Refresh preview' : 'Preview'}
-            </Button>
-            <Button size="sm" disabled={busy} onClick={() => void action('sync')}>
-              Sync room files
-            </Button>
-            <Button size="sm" disabled={busy} onClick={() => void action('close')}>
-              End session
-            </Button>
-          </>
-        )}
-        <Button size="sm" onClick={hide}>
-          Hide
-        </Button>
-      </div>
+          )}
+          <Button
+            size="sm"
+            onClick={() => {
+              setPreviewOpened(true);
+              setView('preview');
+              setPreviewVersion((v) => v + 1);
+            }}
+          >
+            {view === 'preview' ? 'Refresh preview' : 'Preview'}
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void action('sync')}>
+            Sync room files
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void action('close')}>
+            End session
+          </Button>
+        </div>
+      )}
       {message && (
         <p role="status" className="text-sm text-fg-secondary">
           {message}
@@ -117,10 +120,6 @@ export function TerminalPane({ roomId, visible, files, hide }: Props) {
       )}
       {session ? (
         <>
-          <p className="text-sm text-fg-secondary">
-            Run <code>npm install</code>, then the start script from your package.json. Open Preview
-            when the server is ready.
-          </p>
           <iframe
             title="Terminal shell"
             hidden={view !== 'terminal'}
@@ -142,14 +141,13 @@ export function TerminalPane({ roomId, visible, files, hide }: Props) {
           )}
         </>
       ) : (
-        <div className="m-auto max-w-md space-y-3">
-          <p>
-            Open a private shell with a copy of the room files. Packages and terminal edits last for
-            this session.
-          </p>
+        <div className="flex flex-wrap items-center gap-3 p-2">
           <Button variant="primary" loading={busy} onClick={() => void action('open')}>
             Start terminal
           </Button>
+          <p className="text-xs text-fg-secondary">
+            Packages and shell edits are kept for this session.
+          </p>
         </div>
       )}
     </section>
