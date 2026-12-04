@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Build context: repository root.
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 # Optional Clerk sign-in: the publishable key is public and baked into the bundle at build time.
 ARG VITE_CLERK_PUBLISHABLE_KEY=
