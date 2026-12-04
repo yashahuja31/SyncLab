@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f apps/${{ matrix.app }}/Dockerfile -t synclab/${{ matrix.app }}:ci .
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: synclab/${{ matrix.app }}:ci
           severity: HIGH,CRITICAL
@@ -94,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f runtimes/${{ matrix.language }}/Dockerfile -t synclab-runtime-${{ matrix.language }}:ci runtimes
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: synclab-runtime-${{ matrix.language }}:ci
           severity: HIGH,CRITICAL
