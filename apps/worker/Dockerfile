@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Build context: repository root.
 
-FROM node:24-alpine AS base
+FROM node:25-alpine AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -20,7 +20,7 @@ FROM base AS prod-deps
 RUN npm ci --omit=dev --workspace @synclab/shared --workspace @synclab/worker \
   && npm cache clean --force
 
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 # Patched OS packages; npm, npx, corepack and yarn are removed (unused at run time, and their
 # bundled packages carried CVEs).
 RUN apk upgrade --no-cache && apk add --no-cache tini   && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
