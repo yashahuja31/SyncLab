@@ -87,6 +87,7 @@ async function open(user, room, files) {
     room,
     shell,
     preview,
+    exportPool: bridgePool(),
     npm: registry(),
     name: 'synclab-term-' + id,
     shellUrl: address(shell),
@@ -100,6 +101,7 @@ async function open(user, room, files) {
     await mkdir(dir, { mode: 0o755 });
     await snapshot(dir, files);
     await Promise.all([
+      listenUnix(session.exportPool.server, dir + '/export.sock'),
       listenUnix(shell.server, dir + '/shell.sock'),
       listenUnix(preview.server, dir + '/preview.sock'),
       listenUnix(session.npm, dir + '/npm.sock'),
