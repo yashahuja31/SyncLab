@@ -14,6 +14,12 @@
 	}
 
 	# REST API, Yjs sync and room event sockets. Caddy proxies WebSocket upgrades automatically.
+	@terminal path /terminal-ws/*
+	log_skip @terminal
+	handle @terminal {
+		reverse_proxy terminal-broker:9472
+	}
+
 	@backend path /api/* /ws/* /events/* /health /ready /docs /docs/*
 	handle @backend {
 		reverse_proxy server:4000

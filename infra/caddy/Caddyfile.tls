@@ -13,6 +13,12 @@
 		max_size 1MB
 	}
 
+	@terminal path /terminal-ws/*
+	log_skip @terminal
+	handle @terminal {
+		reverse_proxy terminal-broker:9472
+	}
+
 	@backend path /api/* /ws/* /events/* /health /ready /docs /docs/*
 	handle @backend {
 		reverse_proxy server:4000
