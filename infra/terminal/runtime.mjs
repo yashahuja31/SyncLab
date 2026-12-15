@@ -173,3 +173,5 @@ for (;;) {
 }
 offer('shell');
 offer('preview');
+
+offer('export');
