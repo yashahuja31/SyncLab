@@ -201,6 +201,28 @@ const control = http.createServer(async (req, res) => {
         reply(res, 404, { message: 'This terminal session has ended.' });
         return;
       }
+      if (req.url === '/export') {
+        const socket = await session.exportPool.take();
+        socket.setTimeout(5000, () => socket.destroy(new Error('Export timed out')));
+        const parts = [];
+        let size = 0;
+        try {
+          socket.write('export');
+          for await (const part of socket) {
+            size += part.length;
+            if (size > 7 * 1024 * 1024) throw Error('Export too large');
+            parts.push(part);
+          }
+          const result = JSON.parse(Buffer.concat(parts).toString());
+          if (!Array.isArray(result.files)) throw Error('Invalid terminal export');
+          reply(res, 200, result);
+        } catch {
+          reply(res, 422, { message: 'Terminal import failed. Check project size and retry.' });
+        } finally {
+          socket.destroy();
+        }
+        return;
+      }
       if (req.url === '/close') {
         await destroy(session);
         reply(res, 200, {});
