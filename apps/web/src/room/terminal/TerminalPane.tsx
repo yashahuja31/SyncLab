@@ -14,11 +14,18 @@ type Session = {
 type Props = {
   roomId: string;
   files: () => ProjectFile[];
+  onImport: (files: ProjectFile[]) => Promise<number>;
   onOpenPreview: () => void;
   onPreviewUrlChange: (url: string | null) => void;
 };
 
-export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview }: Props) {
+export function TerminalPane({
+  roomId,
+  files,
+  onPreviewUrlChange,
+  onOpenPreview,
+  onImport,
+}: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -75,10 +82,19 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
     };
   }, [url, session, localLinks]);
 
-  async function action(name: 'open' | 'sync' | 'close') {
+  async function action(name: 'open' | 'sync' | 'close' | 'export') {
     setBusy(true);
     setMessage('');
     try {
+      if (name === 'export' && session) {
+        const result = await api<{ files: ProjectFile[]; skipped: number }>(url, {
+          method: 'POST',
+          body: { action: name, id: session.id },
+        });
+        const added = await onImport(result.files);
+        setMessage('Added ' + added + ' new project files. Existing room files were preserved.');
+        return;
+      }
       const result = await api<Session>(url, {
         method: 'POST',
         body: {
