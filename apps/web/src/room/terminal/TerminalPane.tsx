@@ -144,6 +144,9 @@ export function TerminalPane({
           <Button size="sm" disabled={busy} onClick={() => void action('sync')}>
             Sync room files
           </Button>
+          <Button size="sm" disabled={busy} onClick={() => void action('export')}>
+            Import new files
+          </Button>
           <Button size="sm" disabled={busy} onClick={() => void action('close')}>
             End session
           </Button>
