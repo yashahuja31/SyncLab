@@ -62,6 +62,7 @@ async function destroy(session) {
     session.relay?.stop();
     session.shell.close();
     session.preview.close();
+    session.exportPool.close();
     session.npm.closeAllConnections();
     session.npm.close();
     await docker('/containers/' + session.name + '?force=true&v=true', 'DELETE');
