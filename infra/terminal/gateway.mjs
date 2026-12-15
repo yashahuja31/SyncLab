@@ -121,7 +121,7 @@ function options(req, socket) {
   return { method: req.method, path: req.url, headers, createConnection: () => socket };
 }
 
-export function publicGateway(find) {
+export function publicGateway(find, shellRoute) {
   const web = http.createServer(async (req, res) => {
     const pool = find(req.headers.host);
     if (!pool) {
@@ -165,7 +165,8 @@ export function publicGateway(find) {
   });
   web.on('upgrade', async (req, client, head) => {
     client.on('error', () => client.destroy());
-    const pool = find(req.headers.host);
+    const route = shellRoute?.(req);
+    const pool = shellRoute ? route : find(req.headers.host);
     let origin;
     try {
       origin = new URL(req.headers.origin).host;
@@ -174,7 +175,7 @@ export function publicGateway(find) {
     }
     if (
       !pool ||
-      origin !== req.headers.host ||
+      (!shellRoute && origin !== req.headers.host) ||
       req.headers.upgrade?.toLowerCase() !== 'websocket'
     ) {
       client.destroy();
