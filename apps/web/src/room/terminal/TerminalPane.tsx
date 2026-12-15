@@ -41,28 +41,39 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
-    const timer = setInterval(() => {
-      void api(url, {
-        method: 'POST',
-        body: { action: 'keepalive', id: session.id },
-        signal: controller.signal,
-      })
-        .then(() => {
-          setMessage((previous) => (previous.startsWith('Connection lost') ? '' : previous));
+    const timer = setInterval(
+      () => {
+        void api<Session>(url, {
+          method: 'POST',
+          body: { action: 'keepalive', id: session.id },
+          signal: controller.signal,
         })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted) return;
-          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-            setSession(null);
-            setMessage('Your terminal session has ended.');
-          } else setMessage('Connection lost. Reconnecting to the terminal service…');
-        });
-    }, 25000);
+          .then((next) => {
+            if (
+              !controller.signal.aborted &&
+              (next.remotePreviewUrl !== session.remotePreviewUrl ||
+                next.previewStatus !== session.previewStatus)
+            )
+              setSession(next);
+            setMessage((previous) => (previous.startsWith('Connection lost') ? '' : previous));
+          })
+          .catch((error: unknown) => {
+            if (controller.signal.aborted) return;
+            if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+              setSession(null);
+              setMessage('Your terminal session has ended.');
+            } else setMessage('Connection lost. Reconnecting to the terminal service…');
+          });
+      },
+      localLinks && session.previewStatus === 'starting' && !session.remotePreviewUrl
+        ? 3000
+        : 25000,
+    );
     return () => {
       controller.abort();
       clearInterval(timer);
     };
-  }, [url, session]);
+  }, [url, session, localLinks]);
 
   async function action(name: 'open' | 'sync' | 'close') {
     setBusy(true);
