@@ -1,3 +1,4 @@
+import { projectSources } from './export.mjs';
 import net from 'node:net';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -138,6 +139,17 @@ function offer(channel) {
     if (peer.readableEnded || peer.destroyed) return;
     taken = true;
     offer(channel);
+    if (channel === 'export') {
+      peer.resume();
+      try {
+        peer.end(JSON.stringify(await projectSources(root)));
+      } catch {
+        peer.end(
+          JSON.stringify({ error: 'Could not import project files within the size limits.' }),
+        );
+      }
+      return;
+    }
     const backend = channel === 'shell' ? await connectPort(7681) : await connectSite();
     if (backend) {
       if (peer.destroyed) backend.destroy();
