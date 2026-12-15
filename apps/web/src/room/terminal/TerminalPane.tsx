@@ -30,12 +30,13 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
     !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname),
   );
 
+  const previewUrl = localLinks ? session?.remotePreviewUrl : session?.previewUrl;
   useEffect(() => {
-    onPreviewUrlChange(session?.previewUrl ?? null);
+    onPreviewUrlChange(previewUrl ?? null);
     return () => {
       onPreviewUrlChange(null);
     };
-  }, [onPreviewUrlChange, session?.previewUrl]);
+  }, [onPreviewUrlChange, previewUrl]);
 
   useEffect(() => {
     if (!session) return;
@@ -71,6 +72,9 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
         method: 'POST',
         body: {
           action: name,
+          ...(name === 'open' && {
+            remotePreview: !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname),
+          }),
           ...(session && { id: session.id }),
           ...(name !== 'close' && { files: files() }),
         },
