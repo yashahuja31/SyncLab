@@ -96,6 +96,7 @@ services:
     read_only: true
     environment:
       TERMINAL_SECRET: ${TERMINAL_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8088}
       TERMINAL_PUBLIC_URL: ${TERMINAL_PUBLIC_URL:-http://localhost:9471}
       BRIDGE_VOLUME: ${COMPOSE_PROJECT_NAME:-synclab}-terminal-bridges
       TERMINAL_IMAGE: synclab-terminal:1
@@ -110,7 +111,7 @@ services:
         condition: service_started
       runtime-terminal:
         condition: service_completed_successfully
-    networks: [backend, docker]
+    networks: [edge, backend, docker]
 
   runtime-terminal:
     profiles: [terminal]
