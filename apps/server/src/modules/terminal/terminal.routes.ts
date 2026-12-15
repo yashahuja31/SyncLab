@@ -16,6 +16,7 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('open'), files, remotePreview: z.boolean().optional() }),
   z.object({ action: z.literal('sync'), id, files }),
   z.object({ action: z.literal('keepalive'), id }),
+  z.object({ action: z.literal('export'), id }),
   z.object({ action: z.literal('close'), id }),
 ]);
 
