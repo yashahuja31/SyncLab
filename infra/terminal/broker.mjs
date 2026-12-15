@@ -236,3 +236,24 @@ setInterval(() => {
 }, 10_000).unref();
 publicGateway((host) => hosts.get(host)).listen(9471, '0.0.0.0');
 control.listen(9470, '0.0.0.0');
+
+// The app-origin endpoint carries only the terminal protocol. Project HTML stays on its own origin.
+const roomOrigins = new Set(
+  (process.env.CORS_ORIGINS || 'http://localhost:8088').split(',').map((value) => value.trim()),
+);
+publicGateway(
+  () => undefined,
+  (req) => {
+    const token = /^\/terminal-ws\/([a-f0-9]{40})$/.exec(req.url)?.[1];
+    if (
+      !token ||
+      !roomOrigins.has(req.headers.origin) ||
+      req.headers['sec-websocket-protocol'] !== 'tty'
+    )
+      return;
+    for (const session of sessions.values()) {
+      if (session.ready && !session.closing && session.shellUrl.hostname.split('.')[0] === token)
+        return session.shell;
+    }
+  },
+).listen(9472, '0.0.0.0');
