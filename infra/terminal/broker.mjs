@@ -1,3 +1,4 @@
+import { startPreviewRelay } from './quick-preview.mjs';
 import http from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -178,7 +179,7 @@ const control = http.createServer(async (req, res) => {
       }
       chunks.push(part);
     }
-    const { room, user, id, files } = JSON.parse(Buffer.concat(chunks).toString());
+    const { room, user, id, files, remotePreview } = JSON.parse(Buffer.concat(chunks).toString());
     let session = sessions.get(user);
     if (req.url === '/open') {
       if (session && (session.room !== room || !session.ready || session.closing)) {
@@ -207,6 +208,14 @@ const control = http.createServer(async (req, res) => {
         reply(res, 404, {});
         return;
       }
+    }
+    if (
+      req.url === '/open' &&
+      remotePreview &&
+      process.env.TERMINAL_QUICK_PREVIEW === 'true' &&
+      (!session.relay || session.relay.failed)
+    ) {
+      session.relay = startPreviewRelay(session.preview);
     }
     session.seen = Date.now();
     reply(res, 200, {
