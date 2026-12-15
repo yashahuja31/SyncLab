@@ -97,6 +97,7 @@ services:
     environment:
       TERMINAL_SECRET: ${TERMINAL_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8088}
+      TERMINAL_QUICK_PREVIEW: ${TERMINAL_QUICK_PREVIEW:-false}
       TERMINAL_PUBLIC_URL: ${TERMINAL_PUBLIC_URL:-http://localhost:9471}
       BRIDGE_VOLUME: ${COMPOSE_PROJECT_NAME:-synclab}-terminal-bridges
       TERMINAL_IMAGE: synclab-terminal:1
