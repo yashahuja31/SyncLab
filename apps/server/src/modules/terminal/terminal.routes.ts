@@ -13,7 +13,7 @@ import type { RoomsService } from '../rooms/rooms.service.js';
 const files = z.array(ProjectFileSchema).max(MAX_RUN_FILES);
 const id = z.string().regex(/^[a-f0-9]{32}$/);
 const command = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('open'), files }),
+  z.object({ action: z.literal('open'), files, remotePreview: z.boolean().optional() }),
   z.object({ action: z.literal('sync'), id, files }),
   z.object({ action: z.literal('keepalive'), id }),
   z.object({ action: z.literal('close'), id }),
