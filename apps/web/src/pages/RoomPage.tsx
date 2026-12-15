@@ -697,6 +697,19 @@ function Workspace({ room, me, conn }: { room: RoomDetail; me: Me; conn: RoomCon
                 <TerminalPane
                   key={room.id}
                   roomId={room.id}
+                  onImport={async (files) => {
+                    const result = await importFiles(
+                      conn.doc,
+                      null,
+                      files.map(({ path, content }) => ({
+                        path,
+                        size: new Blob([content]).size,
+                        text: async () => content,
+                      })),
+                      false,
+                    );
+                    return result.added;
+                  }}
                   onPreviewUrlChange={setSiteUrl}
                   onOpenPreview={openPreview}
                   files={() => snapshotFiles(conn.doc, project)}
