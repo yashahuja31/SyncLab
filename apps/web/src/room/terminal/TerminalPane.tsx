@@ -4,7 +4,13 @@ import type { ProjectFile } from '@synclab/shared';
 import { api, ApiError } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 
-type Session = { id: string; shellUrl: string; previewUrl: string };
+type Session = {
+  id: string;
+  shellUrl: string;
+  previewUrl: string;
+  remotePreviewUrl?: string;
+  previewStatus?: 'starting' | 'failed';
+};
 type Props = {
   roomId: string;
   files: () => ProjectFile[];
