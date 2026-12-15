@@ -222,6 +222,8 @@ const control = http.createServer(async (req, res) => {
       id: session.id,
       shellUrl: session.shellUrl.href,
       previewUrl: session.previewUrl.href,
+      remotePreviewUrl: session.relay?.url,
+      previewStatus: session.relay?.failed ? 'failed' : session.relay ? 'starting' : undefined,
     });
   } catch (error) {
     console.error(error.message);
