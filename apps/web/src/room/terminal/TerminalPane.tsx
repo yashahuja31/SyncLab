@@ -1,3 +1,4 @@
+import { InlineShell } from './InlineShell';
 import { useEffect, useState } from 'react';
 import type { ProjectFile } from '@synclab/shared';
 import { api, ApiError } from '../../api/client';
@@ -16,6 +17,12 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const url = '/api/rooms/' + roomId + '/terminal';
+
+  const localLinks = Boolean(
+    session &&
+    new URL(session.shellUrl).hostname.endsWith('.localhost') &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname),
+  );
 
   useEffect(() => {
     onPreviewUrlChange(session?.previewUrl ?? null);
@@ -98,7 +105,9 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
         </p>
       )}
       {session ? (
-        <>
+        localLinks ? (
+          <InlineShell shellUrl={session.shellUrl} />
+        ) : (
           <iframe
             title="Terminal shell"
             src={session.shellUrl}
@@ -106,7 +115,7 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
             sandbox="allow-scripts allow-same-origin"
             className="w-full min-h-0 flex-1 border-0"
           />
-        </>
+        )
       ) : (
         <div className="flex flex-wrap items-center gap-3 p-2">
           <Button variant="primary" loading={busy} onClick={() => void action('open')}>
