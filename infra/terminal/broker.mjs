@@ -58,6 +58,7 @@ async function destroy(session) {
   session.closing = (async () => {
     hosts.delete(session.shellUrl.host);
     hosts.delete(session.previewUrl.host);
+    session.relay?.stop();
     session.shell.close();
     session.preview.close();
     session.npm.closeAllConnections();
