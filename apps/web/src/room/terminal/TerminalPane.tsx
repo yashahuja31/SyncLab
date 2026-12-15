@@ -109,9 +109,22 @@ export function TerminalPane({ roomId, files, onPreviewUrlChange, onOpenPreview 
     <section aria-label="Project terminal" className="flex h-full min-h-0 flex-col overflow-auto">
       {session && (
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-separator py-1">
-          <Button size="sm" onClick={onOpenPreview}>
+          <Button size="sm" disabled={!previewUrl} onClick={onOpenPreview}>
             Preview
           </Button>
+          {localLinks &&
+            !previewUrl &&
+            (session.previewStatus === 'failed' ? (
+              <Button size="sm" disabled={busy} onClick={() => void action('open')}>
+                Retry preview
+              </Button>
+            ) : (
+              <span role="status">
+                {session.previewStatus
+                  ? 'Connecting preview…'
+                  : 'Public preview is not configured.'}
+              </span>
+            ))}
           <Button size="sm" disabled={busy} onClick={() => void action('sync')}>
             Sync room files
           </Button>
