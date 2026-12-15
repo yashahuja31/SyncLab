@@ -183,7 +183,9 @@ export function publicGateway(find, shellRoute) {
     }
     try {
       const socket = await pool.take();
-      const request = http.request(options(req, socket));
+      const upstreamOptions = options(req, socket);
+      if (shellRoute) upstreamOptions.path = '/ws';
+      const request = http.request(upstreamOptions);
       request.on('error', () => client.destroy());
       request.on('response', () => {
         socket.destroy();
