@@ -27,6 +27,7 @@ export async function importFiles(
   doc: Y.Doc,
   parentId: string | null,
   sources: UploadSource[],
+  replaceExisting = true,
 ): Promise<UploadResult> {
   const result: UploadResult = { added: 0, replaced: 0, skipped: [] };
   for (const source of sources) {
@@ -63,6 +64,7 @@ export async function importFiles(
         continue;
       }
       const current = existing ? fileText(doc, existing.id) : null;
+      if (existing && !replaceExisting) continue;
       if (existing && current) {
         doc.transact(() => {
           current.delete(0, current.length);
