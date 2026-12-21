@@ -28,3 +28,15 @@ def update_origin(origin):
     original = env.read_text()
     text = original
     previous = re.search(r"^SYNCLAB_PUBLIC_ORIGIN=(.*)$", text, re.M)
+    for name in ("CORS_ORIGINS", "CLERK_AUTHORIZED_PARTIES"):
+        match = re.search(rf"^{name}=(.*)$", text, re.M)
+        if not match and name == "CORS_ORIGINS":
+            raise SystemExit("Set CORS_ORIGINS in .env before starting the public stack.")
+        if not match or (name == "CLERK_AUTHORIZED_PARTIES" and not match[1].strip()):
+            continue
+        values = [v.strip() for v in match[1].split(",") if v.strip()]
+        if previous and previous[1] != origin:
+            values = [v for v in values if v != previous[1]]
+        if origin not in values:
+            values.append(origin)
+        text = text[:match.start(1)] + ",".join(values) + text[match.end(1):]
