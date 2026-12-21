@@ -40,3 +40,4 @@ def update_origin(origin):
         if origin not in values:
             values.append(origin)
         text = text[:match.start(1)] + ",".join(values) + text[match.end(1):]
+    text = re.sub(r"^SYNCLAB_PUBLIC_ORIGIN=.*$", "SYNCLAB_PUBLIC_ORIGIN=" + origin, text, flags=re.M) if previous else text.rstrip() + "\nSYNCLAB_PUBLIC_ORIGIN=" + origin + "\n"
