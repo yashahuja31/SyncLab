@@ -63,3 +63,14 @@ def main():
         run("docker", "run", "-d", "--restart", "unless-stopped", "--name", TUNNEL,
             "--network", network, "cloudflare/cloudflared:latest", "tunnel",
             "--no-autoupdate", "--protocol", "http2", "--url", "http://proxy:80")
+    for _ in range(60):
+        started = output("docker", "inspect", "-f", "{{.State.StartedAt}}", TUNNEL)
+        logs = subprocess.check_output(["docker", "logs", "--since", started, TUNNEL],
+                                       stderr=subprocess.STDOUT, text=True)
+        match = URL.search(logs)
+        if match and "Registered tunnel connection" in logs:
+            break
+        time.sleep(2)
+    else:
+        raise SystemExit("Cloudflare did not register the tunnel. Retry npm start.")
+    origin = match[0]
