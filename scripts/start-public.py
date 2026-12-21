@@ -45,3 +45,7 @@ def update_origin(origin):
         with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, delete=False) as f:
             f.write(text)
         os.replace(f.name, env)
+
+
+def main():
+    run(*COMPOSE, "up", "-d", "proxy", "worker", "terminal-broker")
