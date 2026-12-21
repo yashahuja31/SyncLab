@@ -13,3 +13,7 @@ os.chdir(ROOT)
 TUNNEL = "synclab-public-room"
 COMPOSE = ["docker", "compose", "--profile", "terminal"]
 URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com(?=\s|\|)")
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
