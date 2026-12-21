@@ -147,6 +147,8 @@ Start the full stack:
 docker compose up --build
 ```
 
+For a public team session, start Docker Desktop and run `npm start` from the repository root (requires Python 3 and a configured `.env`). It starts the terminal-enabled stack, creates or reuses the Cloudflare tunnel, updates the allowed origin, and prints the team link after the public readiness check passes. Run it again after restarting Docker to pick up a rotated tunnel URL. For remote project previews, enable `TERMINAL_QUICK_PREVIEW` and configure the frame origin as described below.
+
 Open [http://localhost:8088](http://localhost:8088). Caddy serves plain HTTP on localhost by default. On the first start, Compose builds the web, server, worker, and eight runtime images; a one-shot migration service updates the database and seeds the demo accounts.
 
 The demo users are `ada`, `grace`, and `alan`; the example password is `synclab-demo-2026`. Demo seeding is enabled in `.env.example` and runs on each stack start, recreating missing demo users. Before sharing or publishing the service, set `SEED_DEMO_DATA=false`, use your own secrets, and remove any seeded demo accounts. For HTTPS, LAN access, upgrades, backups, and production settings, follow [Deployment](docs/DEPLOYMENT.md).
