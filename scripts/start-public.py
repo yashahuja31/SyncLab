@@ -74,3 +74,5 @@ def main():
     else:
         raise SystemExit("Cloudflare did not register the tunnel. Retry npm start.")
     origin = match[0]
+    update_origin(origin)
+    run(*COMPOSE, "up", "-d", "--no-deps", "server", "terminal-broker")
