@@ -17,3 +17,7 @@ URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com(?=\s|\|)")
 
 def output(*args):
     return subprocess.check_output(args, text=True).strip()
+
+
+def run(*args):
+    subprocess.run(args, check=True)
