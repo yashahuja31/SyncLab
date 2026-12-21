@@ -221,6 +221,8 @@ In a room, owners and editors can open **Project terminal → Start terminal**. 
 
 The terminal can download public npm packages. Each session uses a separate container with a read-only root, temporary project storage and loopback networking. A read-only registry proxy supplies packages. Shell and preview are served from separate random hostnames under `*.localhost:9471`. Treat those URLs as private while the session is open. For remote use, configure `TERMINAL_PUBLIC_URL` for a separate preview domain, set `TERMINAL_FRAME_ORIGIN` to its wildcard origin, and reverse proxy that wildcard over HTTPS to port 9471 with the original Host header and WebSocket upgrades. Port 9470 is for the API and stays private.
 
+For a forwarded room without a wildcard domain, keep the localhost terminal URL, include the room’s HTTPS origin in `CORS_ORIGINS`, enable `TERMINAL_QUICK_PREVIEW=true`, and append `https://*.trycloudflare.com` to `TERMINAL_FRAME_ORIGIN`. The terminal uses a WebSocket on the room origin. Each remote project preview gets a temporary public Cloudflare URL that expires when the session ends.
+
 ### Local URLs and ports
 
 | Service                   | Local address                           | Notes                                                                                 |
