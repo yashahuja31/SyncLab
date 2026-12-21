@@ -52,3 +52,14 @@ def main():
     proxy = output(*COMPOSE, "ps", "-q", "proxy")
     networks = json.loads(output("docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", proxy))
     network = next(n for n in networks if n.endswith("_edge"))
+    existing = output("docker", "ps", "-a", "--filter", "name=^/" + TUNNEL + "$", "--format", "{{.Names}}")
+    if existing:
+        attached = json.loads(output("docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", TUNNEL))
+        if network not in attached:
+            raise SystemExit("Existing tunnel belongs to a different Docker network.")
+        run("docker", "update", "--restart", "unless-stopped", TUNNEL)
+        run("docker", "start", TUNNEL)
+    else:
+        run("docker", "run", "-d", "--restart", "unless-stopped", "--name", TUNNEL,
+            "--network", network, "cloudflare/cloudflared:latest", "tunnel",
+            "--no-autoupdate", "--protocol", "http2", "--url", "http://proxy:80")
