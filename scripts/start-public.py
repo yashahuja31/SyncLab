@@ -10,3 +10,6 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
+TUNNEL = "synclab-public-room"
+COMPOSE = ["docker", "compose", "--profile", "terminal"]
+URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com(?=\s|\|)")
