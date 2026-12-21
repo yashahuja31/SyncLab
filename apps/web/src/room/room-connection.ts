@@ -28,7 +28,7 @@ function wsBase(): string {
 }
 
 async function ticket(roomId: string): Promise<string> {
-  const res = await api<WsTicketResponse>(`/api/rooms/${roomId}/ws-ticket`, { method: 'POST' });
+  const res = await api<WsTicketResponse>(`/api/rooms/${roomId}/ws-ticket`, { method: 'POST', body: {} });
   return res.ticket;
 }
 
