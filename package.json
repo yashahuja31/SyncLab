@@ -15,6 +15,7 @@
     "apps/web"
   ],
   "scripts": {
+    "start": "python3 scripts/start-public.py",
     "dev": "concurrently -n server,worker,web -c blue,magenta,green \"npm run dev -w @synclab/server\" \"npm run dev -w @synclab/worker\" \"npm run dev -w @synclab/web\"",
     "build": "npm run build -w @synclab/shared && npm run build -w @synclab/server -w @synclab/worker -w @synclab/web",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
