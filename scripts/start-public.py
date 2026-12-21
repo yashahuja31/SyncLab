@@ -21,3 +21,10 @@ def output(*args):
 
 def run(*args):
     subprocess.run(args, check=True)
+
+
+def update_origin(origin):
+    env = ROOT / ".env"
+    original = env.read_text()
+    text = original
+    previous = re.search(r"^SYNCLAB_PUBLIC_ORIGIN=(.*)$", text, re.M)
