@@ -76,3 +76,17 @@ def main():
     origin = match[0]
     update_origin(origin)
     run(*COMPOSE, "up", "-d", "--no-deps", "server", "terminal-broker")
+    for _ in range(20):
+        try:
+            with urlopen(origin + "/ready", timeout=5) as response:
+                if json.load(response).get("status") == "ok":
+                    print("\nShare SyncLab with your team: " + origin, flush=True)
+                    return
+        except (OSError, ValueError):
+            pass
+        time.sleep(2)
+    raise SystemExit("Public readiness check failed for " + origin + ". Retry npm start.")
+
+
+if __name__ == "__main__":
+    main()
