@@ -49,3 +49,6 @@ def update_origin(origin):
 
 def main():
     run(*COMPOSE, "up", "-d", "proxy", "worker", "terminal-broker")
+    proxy = output(*COMPOSE, "ps", "-q", "proxy")
+    networks = json.loads(output("docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", proxy))
+    network = next(n for n in networks if n.endswith("_edge"))
